@@ -1,0 +1,82 @@
+# Builds the Pluma macOS client from the telegram-macos commit upstream.env pins.
+name: macos
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 355
+    env:
+      UPSTREAM_DIR: /Users/Shared/telegram-macos
+      TELEGRAM_CACHE_ROOT: /Users/Shared/telegram-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools and room
+        run: |
+          . ./upstream.env
+          sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app"
+          xcodebuild -version
+          # The build needs about 40 GB: other Xcodes and the simulators go.
+          find /Applications -maxdepth 1 -name 'Xcode*.app' ! -name "Xcode_$XCODE_VERSION*.app" -print0 |
+            while IFS= read -r -d '' x; do
+              [ "$x" -ef "$(xcode-select -p)/../.." ] || sudo rm -rf "$x"
+            done
+          sudo xcrun simctl runtime delete all || true
+          sudo rm -rf /Library/Android "$HOME/Library/Android"
+          brew install -q meson nasm yasm autoconf automake libtool pkg-config ninja cmake || true
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          xcodebuild -showComponent MetalToolchain || true
+          xcodebuild -downloadComponent MetalToolchain || true
+          df -h /
+      - name: Fetch upstream
+        run: ci/fetch-upstream.sh
+      - name: Patch
+        run: ci/patch.py --source "$UPSTREAM_DIR"
+      - name: Restore the libraries
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /Users/Shared/telegram-macos/core-xprojects/**/build
+            /Users/Shared/telegram-macos/packages/WalletEngine/*.xcframework
+            /Users/Shared/telegram-macos/third-party/widget-sandbox/packages/nova-engine/*.xcframework
+          key: macos-libs-${{ hashFiles('upstream.env') }}
+          restore-keys: macos-libs-
+      - name: Libraries
+        timeout-minutes: 240
+        run: ci/build.sh libraries
+      - name: Save the libraries
+        if: steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /Users/Shared/telegram-macos/core-xprojects/**/build
+            /Users/Shared/telegram-macos/packages/WalletEngine/*.xcframework
+            /Users/Shared/telegram-macos/third-party/widget-sandbox/packages/nova-engine/*.xcframework
+          key: macos-libs-${{ hashFiles('upstream.env') }}
+      - name: App
+        run: ci/build.sh app
+      - name: Room left
+        if: always()
+        run: df -h /
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: telegram-macos-dev
+          path: out/
+          retention-days: 3
