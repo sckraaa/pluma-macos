@@ -924,11 +924,52 @@ def verify_brand(tree):
 
 # --- The area ----------------------------------------------------------------
 
+# The title of the main window, which the Window menu, Mission Control and
+# VoiceOver name (MainMenu.xib:298, "QvC-M9-y7g"): every localization of the
+# menu sets it, the .xib files of seven and the .strings of seven. The menu
+# items stay as they are: MMMenuItem sets their titles at run time.
+MAIN_MENU_XIB_LANGS = ("Base", "de", "en", "es", "it", "nl", "pt-BR")
+MAIN_MENU_STRINGS_LANGS = ("de", "es", "it", "nl", "pt-BR", "ru", "uk")
+MAIN_WINDOW_ID = "QvC-M9-y7g"
+
+
+def main_window_edits(c):
+    for lang in MAIN_MENU_XIB_LANGS:
+        yield (f"Telegram-Mac/{lang}.lproj/MainMenu.xib", '<window title="Telegram" ', f'<window title="{c.app_name}" ')
+    for lang in MAIN_MENU_STRINGS_LANGS:
+        yield (f"Telegram-Mac/{lang}.lproj/MainMenu.strings", f'"{MAIN_WINDOW_ID}.title" = "Telegram";',
+               f'"{MAIN_WINDOW_ID}.title" = "{c.app_name}";')
+
+
+def patch_main_window(tree, c):
+    for rel, old, new in main_window_edits(c):
+        if rel.endswith(".strings"):
+            text, utf16 = read_strings(tree, rel)
+            if text.count(old) != 1:
+                raise PatchError(f"{rel}: {text.count(old)} occurrences of {old!r}, expected 1; upstream changed it")
+            write_strings(tree, rel, text.replace(old, new), utf16)
+        else:
+            tree.replace(rel, old, new, 1)
+
+
+def verify_main_window(tree, c):
+    for rel, old, new in main_window_edits(c):
+        text = read_strings(tree, rel)[0] if rel.endswith(".strings") else tree.read(rel)
+        if text.count(new) != 1 or old in text:
+            raise PatchError(f"{rel}: the main window is not titled {c.app_name}")
+    for p in sorted(tree.path("Telegram-Mac").glob("*.lproj/MainMenu.*")):
+        rel = p.relative_to(tree.root).as_posix()
+        text = read_strings(tree, rel)[0] if rel.endswith(".strings") else tree.read(rel)
+        if '<window title="Telegram"' in text or f'"{MAIN_WINDOW_ID}.title" = "Telegram"' in text:
+            raise PatchError(f"{rel}: a localization of the main window still titled Telegram")
+
+
 def patch(tree, c):
     for rel, old, new, count in edits(c):
         tree.replace(rel, old, new, count)
     patch_support_search(tree)
     patch_strings(tree, c)
+    patch_main_window(tree, c)
     patch_brand(tree)
 
 
@@ -938,6 +979,7 @@ def verify(tree, c):
         if text.count(new) < count or (old not in new and old in text):
             raise PatchError(f"{rel}: Pluma's {new.strip()[:80]!r} is not in place")
     verify_strings(tree, c)
+    verify_main_window(tree, c)
     verify_help(tree)
     verify_brand(tree)
     # Fewer is fine (another area may drop a file); a new one is not.
