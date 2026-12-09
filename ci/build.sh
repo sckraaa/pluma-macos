@@ -25,7 +25,7 @@ app)
 	if ! xcodebuild -workspace Telegram-Mac.xcworkspace -scheme Telegram -configuration Debug \
 		-destination 'platform=macOS,arch=arm64' -skipPackagePluginValidation -skipMacroValidation \
 		-derivedDataPath "$TELEGRAM_DERIVED_DATA_PATH" -clonedSourcePackagesDirPath "$TELEGRAM_SWIFTPM_CACHE_PATH" \
-		COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 \
+		COMPILER_INDEX_STORE_ENABLE=NO MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 \
 		build >"$out/app.log" 2>&1; then
 		grep -E -A3 '(^|: )(fatal )?error: |^ld: [^w]|^Undefined symbols' "$out/app.log" | head -200 || true
 		tail -20 "$out/app.log"
