@@ -673,6 +673,17 @@ STORY_RING_SITES = (
     ("packages/PeerInfoUI/Sources/PeerInfoUI/PeerInfoHeadRingLoomLibrary.swift", 1),
 )
 BLUE_EDITS = (
+    # The Loom framework's own defaults: the ring of an unseen story
+    # (LoomUI/StoryRing.swift:5, as STORY_RING_SITES in the app) and the
+    # accent of its light and dark themes (LoomUI/Theme.swift:97, 105), which
+    # screens without a theme of the app's palette draw with.
+    ("packages/Loom/Sources/LoomUI/StoryRing.swift",
+     "    static let basicColors: [CGColor] = [LoomTheme.rgb(0x34C76F), LoomTheme.rgb(0x3DA1FD)]\n",
+     "    static let basicColors: [CGColor] = [LoomTheme.rgb(0x9DBB9F), LoomTheme.rgb(0x4F6E52)] // pluma: sage (task 118)\n", 1),
+    ("packages/Loom/Sources/LoomUI/Theme.swift", '"accent": rgb(0x2481cc), "accentText": rgb(0xffffff),',
+     '"accent": rgb(0x5b7a5e), "accentText": rgb(0xffffff),', 1),
+    ("packages/Loom/Sources/LoomUI/Theme.swift", '"accent": rgb(0x3e88f7), "accentText": rgb(0xffffff),',
+     '"accent": rgb(0x9dbb9f), "accentText": rgb(0xffffff),', 1),
     # Default states of Loom screens, which the Swift side sets from the theme
     # (stars.gift.add_message.loom:35, qr.studio.loom:26,
     # instantPage.article.loom:26-28).
@@ -775,6 +786,21 @@ BLUE_KEPT = {
     ("packages/AssistantStudio/Sources/AssistantStudio/StudioLoomScreen.swift", "2ea6ff"): 3,
     # The wallet, not offered (wallet_available is off on Pluma).
     ("packages/WalletUI/Sources/WalletUI/WalletCollectibleDetailsLoomLibrary.swift", "2481cc"): 1,
+    # The Loom framework's own tools, which no screen of the app shows: the
+    # examples of its language reference (DocCatalog.swift 733-857, hex
+    # strings in parameter summaries), the demo gallery (no target of the
+    # app links LoomGalleryDemos) and the syntax colours of its source
+    # editor (LoomTools/Editor/EditorTheme.swift).
+    ("packages/Loom/Sources/LoomCompiler/DocCatalog.swift", "2481cc"): 1,
+    ("packages/Loom/Sources/LoomCompiler/DocCatalog.swift", "3e88f7"): 3,
+    ("packages/Loom/Sources/LoomGalleryDemos/GalleryCharts.swift", "3e88f7"): 6,
+    ("packages/Loom/Sources/LoomGalleryDemos/GalleryPages.swift", "2481cc"): 1,
+    ("packages/Loom/Sources/LoomTools/Editor/EditorTheme.swift", "2481cc"): 7,
+    ("packages/Loom/Sources/LoomTools/Editor/EditorTheme.swift", "2ea6ff"): 6,
+    ("packages/Loom/Sources/LoomTools/Editor/EditorTheme.swift", "4c91c7"): 2,
+    # The named colour "blue" of Loom's dark theme (Theme.swift:107) is
+    # Apple's systemBlue, which screens ask for by name, not the accent.
+    ("packages/Loom/Sources/LoomUI/Theme.swift", "0a84ff"): 1,
 }
 
 
