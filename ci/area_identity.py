@@ -42,7 +42,12 @@ DEV_TEAM_ID = "0000000000"
 
 
 def sparkle_public_key(c):
-    """Pluma's Sparkle EdDSA public key, or "" in a development build."""
+    """Pluma's Sparkle EdDSA public key, or "" in a development build.
+
+    Sparkle decodes "" as an invalid key (SUSignatures.m 34-45, 161-172), so
+    the updater of MainMenu.xib does not start: SPUUpdater refuses it
+    (SPUUpdater.m 330-336) and SUUpdater only logs that (SUUpdater.m 83-84).
+    The app's own updater is stopped before it is made (UPDATER below)."""
     key = c.sparkle_public_key
     if not key:
         if c.target == "server":
