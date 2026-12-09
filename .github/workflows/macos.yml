@@ -47,7 +47,22 @@ jobs:
       - name: Patch tests
         run: python3 -I -m unittest discover -s ci -p '*_test.py'
       - name: Patch
-        run: ci/configure.sh dev
+        # For the server the repository variables name, as pluma-ios builds;
+        # without them for the development server of config/dev.
+        env:
+          SERVER_IPV4: ${{ vars.PLUMA_SERVER_IPV4 }}
+          SERVER_PORT: ${{ vars.PLUMA_SERVER_PORT }}
+          SERVER_IPV6: ${{ vars.PLUMA_SERVER_IPV6 }}
+          RSA_PUBLIC_KEY: ${{ vars.PLUMA_RSA_PUBLIC_KEY }}
+          EDGE_WS_URLS: ${{ vars.PLUMA_EDGE_WS_URLS }}
+          PLUMA_TEAM_ID: ${{ vars.PLUMA_TEAM_ID }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          if [ -n "$SERVER_IPV4" ]; then
+            ci/configure.sh server
+          else
+            ci/configure.sh dev
+          fi
       - name: Restore the libraries
         id: restore
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
