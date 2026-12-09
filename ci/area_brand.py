@@ -158,7 +158,7 @@ def new_keys(c):
         ("Pluma.ChatExport.FolderFailed", "Could not create export folder"),
         ("Pluma.ChatExport.HistoryFailed", "Could not load message history"),
         ("Pluma.ChatExport.WriteFailed", "Could not write export files: %@"),
-        ("Pluma.ChatExport.PaginationFailed", "Message history pagination did not advance"),
+        ("Pluma.ChatExport.PaginationFailed", "Could not load the next part of the message history"),
     )
 
 
