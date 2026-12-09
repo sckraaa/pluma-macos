@@ -3,3 +3,44 @@
 Builds of the official native Telegram app for macOS ([TelegramMessenger/telegram-macos](https://github.com/TelegramMessenger/telegram-macos)) for a [Pluma](https://github.com/sckraaa/pluma) server, a self-hosted Telegram-compatible server. This project is not affiliated with Telegram.
 
 The repository holds no copy of the app's code. CI fetches the upstream commit pinned in [`upstream.env`](upstream.env), patches it with [`ci/patch.py`](ci/patch.py) and builds it. Every edit must match the upstream source exactly, so a changed upstream stops the build instead of producing a half-patched app.
+
+## Releases
+
+A push to `main` or a manual run builds the release of the app for the server the repository variables name; a pull request, and a run without those variables, builds the Debug app for the development server of [`config/dev`](config/dev) as before (artifact `telegram-macos-dev`). The release is Telegram's Stable build of the pinned upstream (`ci/build.sh release`: upstream's `buildbox/archive-release.sh` with the `STABLE` condition, for Apple silicon and Intel, then `buildbox/verify-build.sh`), renamed to `Pluma.app` and checked by `ci/release.py check` (identity, feed, update key, version). It leaves the job unsigned and encrypted for the owner (age), as the artifact `pluma-macos`. The job `release` then signs it ([Signing](#signing)), and for `main` hands it to the releases service of the server (`ci/publish.sh`, `POST /dl/upload` with `RELEASES_UPLOAD_TOKEN`, as Pluma Desktop's) as the platform `macos`, which this app took over from Pluma Desktop (ADR 0035 of the server repository, addendum of 2026-12-09).
+
+A release is `<version>.<build>`, for example `13.4.0.00012`: upstream's `CFBundleShortVersionString` and the run number of the build, zero-padded to five digits. The build is also the second part of `CFBundleVersion` (`283641.12`), which Sparkle orders updates by. One release is three files:
+
+- `Pluma-<version>.dmg`, the installer: the site's download button and `/dl/macos/latest` give it;
+- `Pluma-<version>.zip`, the update archive the app's Sparkle installs, served at `/dl/macos/<version>/Pluma-<version>.zip`;
+- `versions.xml`, the feed: one item for the release, with the archive's address, length and EdDSA signature, `sparkle:version` (the `CFBundleVersion`) and `sparkle:minimumSystemVersion` (the app's `LSMinimumSystemVersion`), and at its end a signature of the whole feed. The server serves the feed of the current release at `/dl/macos/versions.xml`, which the app reads (`SUFeedURL`).
+
+`ci/package.sh update` makes the archive and the feed (`ci/release.py feed`) and signs both with Sparkle's own `sign_update`, built from the Sparkle the app embeds, which reads the private update key on its standard input. `ci/release.py verify` then checks them as the installed app will: the feed's signature in the form the app reads, the archive's signature, both against the key the app carries (`SUPublicEDKey`), the address, length and versions. `ci/publish.sh` checks once more before it uploads. `ci/release_test.py` covers the checks, the feed and its verification with a throwaway key.
+
+The update key is Pluma's own Ed25519 key pair for this app. Its public half is `PLUMA_SPARKLE_PUBLIC_KEY` in [`config/app.env`](config/app.env), which a release build needs (the patch refuses one without it); its private half, base64 of the 32-byte seed, is the secret `PLUMA_SPARKLE_PRIVATE_KEY` of the `release` environment. A new key pair locks every installed app out of updates.
+
+The repository variables of a release build: `PLUMA_SERVER_IPV4`, `PLUMA_SERVER_PORT`, `PLUMA_RSA_PUBLIC_KEY` (and optionally `PLUMA_SERVER_IPV6`, `PLUMA_EDGE_WS_URLS`), as `ci/configure.sh server` takes them; `PLUMA_TEAM_ID`, the Apple team that signs the app, which prefixes its App Group; `PLUMA_AGE_RECIPIENT`, the owner's age public key. The artifacts are read with the age key:
+
+```sh
+gh run download <run id> -R sckraaa/pluma-macos -n pluma-macos-release
+for f in *.age; do age -d -i pluma.agekey -o "${f%.age}" "$f"; done
+shasum -a 256 -c *.sha256
+```
+
+## Signing
+
+The job `release` runs in the environment `release`, which holds the keys and waits for the owner's approval (*Review deployments* in the run). It decrypts the build and:
+
+1. `ci/sign.sh` signs the app with the Developer ID Application certificate, inside out, each piece with the hardened runtime and a secure timestamp, never with `--deep`: Sparkle's `Autoupdate` and `Updater.app` and the update helper `Contents/Helpers/TelegramUpdateDelta`; then upstream's `buildbox/xpc-services.py` signs the frameworks and libraries and each XPC service with its own sandbox entitlements; then the share extension with `TelegramShare.entitlements` and the app with `Telegram-Mac.entitlements` (both written by the patch: the app without the sandbox and without restricted entitlements, so it needs no provisioning profile). The certificate's team must be the team of the app's App Group (`PLUMA_TEAM_ID`). The signature is checked with `codesign --verify --deep --strict`, `xpc-services.py verify` and `ci/release.py signatures`, which reads every Mach-O file of the app. The signed app goes into Pluma's DMG (`ci/package.sh dmg`, the window of [`brand/dmg`](brand/dmg), as Pluma Desktop's), signed with its own identifier (`chat.pluma.mac.dmg`). What the signing needs of the checkout (the entitlements, `xpc-services.py`, `sign_update`) comes from the build job in `signing-kit.tar.gz`.
+2. `ci/notarize.sh` has Apple notarize the DMG with the app inside (`notarytool` with the API key), waits up to an hour, staples the ticket to the DMG and to the app, and checks both with Gatekeeper (`spctl`): notarized Developer ID code. When Apple has not answered within the hour, the job fails and names the submission; running the job again signs and submits again.
+3. `ci/package.sh update` makes and signs the update archive and the feed of the stapled app ([Releases](#releases)).
+
+Its artifact `pluma-macos-release` holds the DMG, the archive, the feed and the signed app, encrypted for the owner.
+
+The secrets of the environment `release`:
+- `PLUMA_DEVELOPER_ID_P12`, `PLUMA_DEVELOPER_ID_PASSWORD`: the Developer ID Application certificate with its key, a PKCS#12 file in base64, and its password (the same as Pluma Desktop's);
+- `PLUMA_NOTARY_KEY`, `PLUMA_NOTARY_KEY_ID`, `PLUMA_NOTARY_ISSUER_ID`: an App Store Connect API team key with the access *Developer* (the `.p8` file in base64), its key id and the issuer id;
+- `PLUMA_SPARKLE_PRIVATE_KEY`: the private update key ([Releases](#releases));
+- `PLUMA_AGE_IDENTITY`: the age key that decrypts the build;
+- `RELEASES_UPLOAD_TOKEN`: the releases service's upload token (`teamgramd/deploy/releases/put-token.sh` of the server repository sets it).
+
+`ci/sign.sh` runs on a GitHub runner only: it puts a keychain of its own on the user's search list.
