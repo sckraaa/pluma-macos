@@ -48,8 +48,20 @@ CORE_EDITS = (
 )
 
 
+# --- The app -----------------------------------------------------------------
+# An expression the compiler of a CI runner cannot type-check within its time
+# limit: the same arithmetic in steps of a declared type.
+NEURAL_ACTIVITY = "packages/NeuralActivityUI/Sources/NeuralActivityUI/ChatNeuralActivityView.swift"
+APP_EDITS = (
+    (NEURAL_ACTIVITY,
+     "                strand.velocity -= offset * (well / pow(distance * distance + soft * soft, 1.5) * (1 - grip) * dt)\n",
+     "                let pull: Float = well / pow(distance * distance + soft * soft, 1.5) * (1 - grip) * dt\n"
+     "                strand.velocity -= offset * pull\n", 1),
+)
+
+
 def patch(tree):
-    for rel, old, new, count in CORE_EDITS:
+    for rel, old, new, count in CORE_EDITS + APP_EDITS:
         tree.replace(rel, old, new, count)
 
 
