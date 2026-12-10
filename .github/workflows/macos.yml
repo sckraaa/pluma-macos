@@ -1,4 +1,22 @@
-# Builds the Pluma macOS client from the telegram-macos commit upstream.env pins.
+# Builds the Pluma macOS client from the telegram-macos commit upstream.env
+# pins, and releases it (README, Releases and Signing):
+#
+#   build    on every push and pull request: the Debug app for the
+#            development server of config/dev, unsigned, a plain artifact;
+#            on a push to main or a manual run, when the repository
+#            variables name a server, the release build for that server
+#            instead (ci/build.sh release), unsigned, which leaves the job
+#            only encrypted for the owner (age): artifacts of a public
+#            repository are readable by anyone (ADR 0010 of the server
+#            repository), and the build carries the server's address and
+#            key;
+#   release  that build, in the protected "release" environment (one
+#            approval; it holds the keys): signed with Pluma's Developer ID
+#            (ci/sign.sh), notarized by Apple (ci/notarize.sh), its update
+#            archive and feed signed with Pluma's update key
+#            (ci/package.sh update), and, for main, handed to the releases
+#            service of the server (ci/publish.sh), which serves it on the
+#            site and to the updater of installed apps.
 name: macos
 
 on:
@@ -18,6 +36,8 @@ jobs:
   build:
     runs-on: macos-26
     timeout-minutes: 355
+    outputs:
+      target: ${{ steps.target.outputs.target }}
     env:
       UPSTREAM_DIR: /Users/Shared/telegram-macos
       TELEGRAM_CACHE_ROOT: /Users/Shared/telegram-cache
@@ -25,6 +45,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Target
+        id: target
+        env:
+          SERVER_SET: ${{ vars.PLUMA_SERVER_IPV4 }}${{ vars.PLUMA_SERVER_PORT }}${{ vars.PLUMA_RSA_PUBLIC_KEY }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ -n "$SERVER_SET" ] && [ "$EVENT" != pull_request ]; then
+            echo "target=server" >>"$GITHUB_OUTPUT"
+          else
+            echo "target=dev" >>"$GITHUB_OUTPUT"
+          fi
+      - name: The owner's age key
+        if: steps.target.outputs.target == 'server'
+        env:
+          PLUMA_AGE_RECIPIENT: ${{ vars.PLUMA_AGE_RECIPIENT }}
+        run: |
+          if [[ ! "$PLUMA_AGE_RECIPIENT" =~ ^age1[0-9a-z]+$ ]]; then
+            echo "::error::PLUMA_AGE_RECIPIENT is not an age public key; a build for the server would have nowhere to go (README, Releases)."
+            exit 1
+          fi
+          ci/setup.sh age
       - name: Tools and room
         run: |
           . ./upstream.env
@@ -47,7 +88,21 @@ jobs:
       - name: Patch tests
         run: python3 -I -m unittest discover -s ci -p '*_test.py'
       - name: Patch
-        run: ci/configure.sh dev
+        env:
+          TARGET: ${{ steps.target.outputs.target }}
+          SERVER_IPV4: ${{ vars.PLUMA_SERVER_IPV4 }}
+          SERVER_PORT: ${{ vars.PLUMA_SERVER_PORT }}
+          SERVER_IPV6: ${{ vars.PLUMA_SERVER_IPV6 }}
+          RSA_PUBLIC_KEY: ${{ vars.PLUMA_RSA_PUBLIC_KEY }}
+          EDGE_WS_URLS: ${{ vars.PLUMA_EDGE_WS_URLS }}
+          PLUMA_TEAM_ID: ${{ vars.PLUMA_TEAM_ID }}
+          # Sparkle orders the releases by it (ci/area_identity.py, the version).
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          if [ "$TARGET" = dev ]; then
+            unset PLUMA_TEAM_ID BUILD_NUMBER
+          fi
+          ci/configure.sh "$TARGET"
       - name: Restore the libraries
         id: restore
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -71,14 +126,147 @@ jobs:
             /Users/Shared/telegram-macos/third-party/widget-sandbox/packages/nova-engine/*.xcframework
           key: macos-libs-${{ hashFiles('upstream.env') }}
       - name: App
+        if: steps.target.outputs.target == 'dev'
         run: ci/build.sh app
+      - name: Release build
+        if: steps.target.outputs.target == 'server'
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: ci/build.sh release
+      - name: Encrypt
+        if: steps.target.outputs.target == 'server'
+        env:
+          PLUMA_AGE_RECIPIENT: ${{ vars.PLUMA_AGE_RECIPIENT }}
+        run: ci/encrypt.sh out
       - name: Room left
         if: always()
         run: df -h /
       - name: Upload
-        if: always()
+        if: always() && steps.target.outputs.target == 'dev'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: telegram-macos-dev
           path: out/
           retention-days: 3
+      - name: Upload the release build
+        if: steps.target.outputs.target == 'server'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pluma-macos
+          path: out/
+          retention-days: 30
+          if-no-files-found: error
+      # The logs of a failed release build, to see why: they name files and
+      # build settings, not the server's key.
+      - name: Upload the release build's logs
+        if: failure() && steps.target.outputs.target == 'server'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pluma-macos-logs
+          path: logs/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The release build signed with Pluma's Developer ID, notarized, its update
+  # signed with Pluma's update key and, for main, published. The release
+  # environment holds the keys and waits for the owner's approval.
+  release:
+    needs: build
+    if: >-
+      needs.build.outputs.target == 'server'
+      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: macos-26
+    timeout-minutes: 120
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          . ./upstream.env
+          sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app"
+          ci/setup.sh age
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pluma-macos
+          path: build
+      - name: Sign, notarize and package
+        id: sign
+        env:
+          DEVELOPER_ID_P12_B64: ${{ secrets.PLUMA_DEVELOPER_ID_P12 }}
+          PLUMA_DEVELOPER_ID_PASSWORD: ${{ secrets.PLUMA_DEVELOPER_ID_PASSWORD }}
+          NOTARY_KEY_B64: ${{ secrets.PLUMA_NOTARY_KEY }}
+          PLUMA_NOTARY_KEY_ID: ${{ secrets.PLUMA_NOTARY_KEY_ID }}
+          PLUMA_NOTARY_ISSUER_ID: ${{ secrets.PLUMA_NOTARY_ISSUER_ID }}
+          PLUMA_SPARKLE_PRIVATE_KEY: ${{ secrets.PLUMA_SPARKLE_PRIVATE_KEY }}
+          PLUMA_AGE_IDENTITY: ${{ secrets.PLUMA_AGE_IDENTITY }}
+        run: |
+          missing=()
+          [ -n "$DEVELOPER_ID_P12_B64" ] || missing+=(PLUMA_DEVELOPER_ID_P12)
+          [ -n "$NOTARY_KEY_B64" ] || missing+=(PLUMA_NOTARY_KEY)
+          for v in PLUMA_DEVELOPER_ID_PASSWORD PLUMA_NOTARY_KEY_ID PLUMA_NOTARY_ISSUER_ID \
+            PLUMA_SPARKLE_PRIVATE_KEY PLUMA_AGE_IDENTITY; do
+            [ -n "${!v}" ] || missing+=("$v")
+          done
+          if [ "${#missing[@]}" != 0 ]; then
+            echo "::error::The release environment has no ${missing[*]} (README, Signing)."
+            exit 1
+          fi
+          . ./config/app.env
+          umask 077
+          keys=$RUNNER_TEMP/keys
+          mkdir -p "$keys/kit"
+          trap 'rm -rf "$keys"' EXIT
+          printf '%s\n' "$PLUMA_AGE_IDENTITY" >"$keys/age.key"
+          printf '%s' "$DEVELOPER_ID_P12_B64" | base64 -d >"$keys/developer-id.p12"
+          printf '%s' "$NOTARY_KEY_B64" | base64 -d >"$keys/notary.p8"
+          export PLUMA_DEVELOPER_ID_P12=$keys/developer-id.p12 PLUMA_NOTARY_KEY=$keys/notary.p8
+          # The files of the build, each with its SHA-256 (ci/build.sh release).
+          for sum in build/*.sha256; do
+            name=$(basename "$sum" .sha256)
+            age --decrypt --identity "$keys/age.key" --output "$keys/$name" "build/$name.age"
+            (cd "$keys" && shasum -a 256 -c "$GITHUB_WORKSPACE/$sum")
+          done
+          zips=("$keys"/*-unsigned.zip)
+          if [ "${#zips[@]}" != 1 ] || [ ! -f "${zips[0]}" ]; then
+            echo "::error::The build is not one unsigned app: ${zips[*]}"
+            exit 1
+          fi
+          ci/sign.sh "${zips[0]}" "$keys/signing-kit.tar.gz" release
+          dmgs=(release/*.dmg)
+          ci/notarize.sh "${dmgs[0]}" "release/$PLUMA_APP_NAME.app"
+          (cd release && shasum -a 256 "$(basename "${dmgs[0]}")" >"$(basename "${dmgs[0]}").sha256")
+          tar -xzf "$keys/signing-kit.tar.gz" -C "$keys/kit"
+          ci/package.sh update "release/$PLUMA_APP_NAME.app" release "$keys/kit/signing-kit"
+      - name: Publish to the site and the updater
+        if: github.ref == 'refs/heads/main'
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          RELEASES_UPLOAD_TOKEN: ${{ secrets.RELEASES_UPLOAD_TOKEN }}
+        run: |
+          if [ -z "$RELEASES_UPLOAD_TOKEN" ]; then
+            echo "::error::The release environment has no RELEASES_UPLOAD_TOKEN (README, Releases)."
+            exit 1
+          fi
+          ci/publish.sh release
+      # The signed release, for the owner, also when the upload failed: the
+      # DMG, the update archive and the feed the site serves, and the app
+      # they were checked by.
+      - name: Keep the release
+        if: always() && steps.sign.outcome == 'success'
+        env:
+          PLUMA_AGE_RECIPIENT: ${{ vars.PLUMA_AGE_RECIPIENT }}
+        run: |
+          . ./config/app.env
+          ditto -c -k --keepParent "release/$PLUMA_APP_NAME.app" "release/$PLUMA_APP_NAME-signed.zip"
+          rm -rf "release/$PLUMA_APP_NAME.app"
+          ci/encrypt.sh release
+      - name: Upload the release
+        if: always() && steps.sign.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pluma-macos-release
+          path: release/
+          retention-days: 30
+          if-no-files-found: error
