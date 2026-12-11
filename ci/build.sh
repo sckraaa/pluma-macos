@@ -65,7 +65,8 @@ release)
 	work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/pluma-release.XXXXXX")
 	trap 'rm -rf "$work"' EXIT
 	archive=$work/Telegram.xcarchive
-	set -- CODE_SIGNING_ALLOWED=NO SWIFT_UPCOMING_FEATURE_CONCISE_MAGIC_FILE=YES \
+	# Every error of the build in one run, not those of the first module that fails.
+	set -- -IDEBuildingContinueBuildingAfterErrors=YES CODE_SIGNING_ALLOWED=NO SWIFT_UPCOMING_FEATURE_CONCISE_MAGIC_FILE=YES \
 		"OTHER_CFLAGS=\$(inherited) -fmacro-prefix-map=$PWD=telegrammacos -fmacro-prefix-map=$HOME=~"
 	bash buildbox/archive-release.sh "$logs/release.log" STABLE "$archive" "$work/sharedcore-exports" "$@"
 	sed -n '/^Build Timing Summary/,$p' "$logs/release.log" | tail -30
