@@ -532,6 +532,8 @@ NEWS_PINS = (
 # transcribes (ChatController.swift 6471-6475).
 SPEECH_MODELS = "packages/OnDeviceSpeech/Sources/OnDeviceSpeech/SpeechModels.swift"
 SPEECH_SETTINGS = "packages/DataUsageUI/Sources/DataUsageUI/SpeechSettingsLoomLibrary.swift"
+SPEECH_ROUTING = "packages/OnDeviceSpeech/Sources/OnDeviceSpeech/SpeechRouting.swift"
+LOCAL_TRANSCRIPTION = "packages/ChatUI/Sources/ChatUI/ChatLocalVoiceTranscription.swift"
 SPEECH_EDITS = (
     (SPEECH_MODELS, "            return key.flatMap { preferences.voiceOverrides[$0] } ?? !isPremium\n",
      "            // pluma: on the device until the user chooses the server, as without Premium (I-139).\n"
@@ -539,6 +541,62 @@ SPEECH_EDITS = (
     (SPEECH_SETTINGS, "            \"voice\": .bool(snapshot.voiceOverride ?? !premium),\n",
      "            // pluma: on the device by default, as SpeechModels (I-139).\n"
      "            \"voice\": .bool(snapshot.voiceOverride ?? true),\n", 1),
+    # The language of a recorded message (task 127, ADR 0077): the
+    # person's languages, Russian first; another only on a verdict as sure as a
+    # live dictation's, never under 60 %; the Russian model downloaded ahead.
+    (SPEECH_MODELS, "        guard isAvailable else { return nil }\n"
+     "        if !autoDetect {\n",
+     "        guard isAvailable else { return nil }\n"
+     "        // pluma: a recorded message starts in the first of the person's languages, alone.\n"
+     "        if allowFallback {\n"
+     "            let keyboards: [String] = await withCheckedContinuation { continuation in\n"
+     "                let keyboardLanguages = queue.sync { self.keyboardLanguages }\n"
+     "                DispatchQueue.main.async { continuation.resume(returning: keyboardLanguages()) }\n"
+     "            }\n"
+     "            return queue.sync { () -> SpeechRoute? in\n"
+     "                guard available else { return nil }\n"
+     "                var own: [String] = [SpeechModels.homeLanguage, appCurrentLanguage.primaryLanguage.languageCode]\n"
+     "                own += Locale.preferredLanguages\n"
+     "                own += keyboards\n"
+     "                own += preferences.languages\n"
+     "                return routing.starting(candidates: own, fallback: true).map {\n"
+     "                    SpeechRoute(key: $0.key, candidates: $0.candidates, languages: Array($0.languages.prefix(1)))\n"
+     "                }\n"
+     "            }\n"
+     "        }\n"
+     "        if !autoDetect {\n", 1),
+    (SPEECH_MODELS, "        for group in groups { enqueue(group, explicit: false) }\n",
+     "        for group in groups { enqueue(group, explicit: false) }\n"
+     "        // pluma: Russian before anyone asks for it, on Wi-Fi.\n"
+     "        if wifi, let key = routing.starting(candidates: [SpeechModels.homeLanguage], fallback: false)?.key {\n"
+     "            enqueue(SpeechModelKeys.lid, explicit: false)\n"
+     "            enqueue(key, explicit: false)\n"
+     "        }\n", 1),
+    (SPEECH_MODELS, "    static func storageDirectory(profile: String?) -> URL {\n",
+     "    /// pluma: the language of Pluma's people.\n"
+     "    static let homeLanguage = \"ru\"\n"
+     "\n"
+     "    static func storageDirectory(profile: String?) -> URL {\n", 1),
+    (SPEECH_ROUTING, "    public var modelKey: String { key }\n",
+     "    public var modelKey: String { key }\n"
+     "\n"
+     "    /// pluma: whether `language` is one of the person's, for a recorded message.\n"
+     "    public func isOwn(_ language: String) -> Bool {\n"
+     "        return candidates.contains(language)\n"
+     "    }\n", 1),
+    (LOCAL_TRANSCRIPTION,
+     "                    if let language = verdict.language(minimum: 0.60) {\n"
+     "                        route = models.route(for: language, current: route) ?? route\n"
+     "                    } else {\n"
+     "                        route = models.route(among: verdict.probabilities, current: route) ?? route\n"
+     "                    }\n",
+     "                    // pluma: a language that isn't the person's needs a surer verdict; else theirs are compared.\n"
+     "                    if let language = verdict.language(minimum: 0.60), route.isOwn(language) || verdict.language() == language {\n"
+     "                        route = models.route(for: language, current: route) ?? route\n"
+     "                    } else {\n"
+     "                        let start = route\n"
+     "                        route = models.route(among: verdict.probabilities.filter { start.isOwn($0.key) }, current: start) ?? start\n"
+     "                    }\n", 1),
 )
 
 
