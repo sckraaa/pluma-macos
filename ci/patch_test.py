@@ -28,6 +28,7 @@ import area_brand  # noqa: E402
 import area_calls  # noqa: E402
 import area_features  # noqa: E402
 import area_identity  # noqa: E402
+import area_music  # noqa: E402
 import area_visual  # noqa: E402
 import patch  # noqa: E402
 from plumatree import Config, PatchError, Tree, load_env  # noqa: E402
@@ -239,6 +240,108 @@ class WholePatchTest(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("PLUMA_SPARKLE_PUBLIC_KEY", err.getvalue())
             self.assertEqual(self.tree.path(rel).read_bytes(), before)
+
+
+
+class MusicTest(unittest.TestCase):
+    KEYS = {"android": "PlumaMusicTitle", "ios": "Pluma.Music.Title", "macos": "Pluma.Music.Title",
+            "tdesktop": "lng_pluma_music_title", "webk": "Pluma.Music.Title"}
+    STRINGS = '"Common.OK" = "OK";\n'
+    MANIFEST = ('let package = Package(\n    name: "PlumaMusicUI",\n    products: [\n'
+                '        .library(name: "PlumaMusicUI", targets: ["PlumaMusicUI"]),\n    ]\n)\n')
+
+    def tree(self, root):
+        (root / "Telegram-Mac.xcworkspace").mkdir(parents=True)
+        project = "// !$*UTF8*$!\n" + "".join(f"\t\t/* before */\n{anchor}\t\t/* after */\n"
+                                                for anchor, _ in area_music.PROJECT_EDITS)
+        (root / area_music.PROJECT).parent.mkdir(parents=True)
+        (root / area_music.PROJECT).write_text(project)
+        (root / area_music.STRINGS).parent.mkdir(parents=True)
+        (root / area_music.STRINGS).write_bytes(b"\xff\xfe" + self.STRINGS.encode("utf-16-le"))
+        return Tree(root)
+
+    def catalog(self, root, files, entries=()):
+        """A catalog of its own in root/music, which the patch then takes."""
+        base = root / "music"
+        for rel, text in files.items():
+            (base / "macos" / rel).parent.mkdir(parents=True, exist_ok=True)
+            (base / "macos" / rel).write_text(text)
+        (base / "strings.json").write_text(__import__("json").dumps({"strings": list(entries)}))
+        return mock.patch.object(area_music.music_catalog, "CATALOG", base)
+
+    def strings(self, tree):
+        return tree.path(area_music.STRINGS).read_bytes()[2:].decode("utf-16-le")
+
+    def test_repository_catalog(self):
+        with tempfile.TemporaryDirectory() as d:
+            tree = self.tree(pathlib.Path(d))
+            with self.assertRaisesRegex(PatchError, "not the file of music/macos"):
+                area_music.verify(tree, None)
+            area_music.patch(tree, None)
+            area_music.verify(tree, None)
+            for rel in ("Package.swift", "Sources/PlumaMusicUI/PlumaMusic.swift"):
+                self.assertEqual(tree.read(f"packages/PlumaMusicUI/{rel}"), (REPO / "music/macos" / rel).read_text())
+            project = tree.read(area_music.PROJECT)
+            self.assertIn("\t\t\t\tF8E0981226904E24BA172FF8 /* NewsUI */,\n"
+                          "\t\t\t\t504C554D414D555349430002 /* PlumaMusicUI */,\n\t\t/* after */\n", project)
+            self.assertIn("504C554D414D555349430002 /* PlumaMusicUI */ = {isa = PBXFileReference; lastKnownFileType = folder; "
+                          "name = PlumaMusicUI; path = packages/PlumaMusicUI; sourceTree = \"<group>\"; };\n", project)
+            self.assertEqual(self.strings(tree), self.STRINGS)
+            # What tools/l10n generates for the package is checked as the catalog is.
+            generated = tree.path("packages/PlumaMusicUI/Sources/PlumaMusicUI/Strings+PlumaMusicUI.swift")
+            generated.write_text('let a = "https://example.org"\n')
+            with self.assertRaisesRegex(PatchError, "Strings\\+PlumaMusicUI.swift:1: 'https://example.org'"):
+                area_music.verify(tree, None)
+            generated.unlink()
+            tree.path("packages/PlumaMusicUI/Sources/PlumaMusicUI/Other.swift").write_text("")
+            with self.assertRaisesRegex(PatchError, "Other.swift: not a file of music/macos"):
+                area_music.verify(tree, None)
+            with self.assertRaisesRegex(PatchError, "already there"):
+                area_music.patch(tree, None)
+
+    def test_strings(self):
+        entries = [{"keys": self.KEYS, "text": {"en": 'The "Music"', "ru": "Музыка"}}]
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            tree = self.tree(root / "tree")
+            with self.catalog(root, {"Package.swift": self.MANIFEST, "Sources/PlumaMusicUI/A.swift": ""}, entries):
+                area_music.patch(tree, None)
+                area_music.verify(tree, None)
+                self.assertEqual(self.strings(tree), self.STRINGS + "\n// pluma: the Music section (ADR 0077 of the server).\n"
+                                                                    '"Pluma.Music.Title" = "The \\"Music\\"";\n')
+
+    def test_foreign_address(self):
+        cases = (('let cover = URL(string: "https://i.ytimg.com/vi/x/hq.jpg")\n', "https://i.ytimg.com"),
+                 ('let host = "music.youtube.com"\n', "music.youtube.com"),
+                 ('let address = "2001:db8::1"\n', "2001:db8::1"))
+        for text, what in cases:
+            with self.subTest(what=what), tempfile.TemporaryDirectory() as d:
+                root = pathlib.Path(d)
+                with self.catalog(root, {"Package.swift": self.MANIFEST, "Sources/PlumaMusicUI/A.swift": text}):
+                    with self.assertRaisesRegex(PatchError, "music/macos/Sources/PlumaMusicUI/A.swift:1: "
+                                                            f"'{__import__('re').escape(what)}' is not an address of Pluma"):
+                        area_music.patch(self.tree(root / "tree"), None)
+
+    def test_manifest(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            with self.catalog(root, {"Package.swift": self.MANIFEST.replace("PlumaMusicUI", "Other")}):
+                with self.assertRaisesRegex(PatchError, "not the package PlumaMusicUI"):
+                    area_music.patch(self.tree(root / "tree"), None)
+
+    def test_project(self):
+        with tempfile.TemporaryDirectory() as d:
+            tree = self.tree(pathlib.Path(d))
+            area_music.patch(tree, None)
+            project = tree.read(area_music.PROJECT)
+            tree.write(area_music.PROJECT, project.replace("\t\t\t\t504C554D414D555349430003 /* PlumaMusicUI */,\n", ""))
+            with self.assertRaisesRegex(PatchError, "504C554D414D555349430003 /\\* PlumaMusicUI \\*/,' is not there once"):
+                area_music.verify(tree, None)
+        with tempfile.TemporaryDirectory() as d:
+            tree = self.tree(pathlib.Path(d))
+            tree.write(area_music.PROJECT, tree.read(area_music.PROJECT) + "\t\t504C554D414D555349430001 /* taken */\n")
+            with self.assertRaisesRegex(PatchError, "1 occurrences of '504C554D414D555349430001'"):
+                area_music.patch(tree, None)
 
 
 if __name__ == "__main__":
