@@ -24,6 +24,8 @@ dev)
 	SERVER_IPV4=$PLUMA_SERVER_IPV4
 	SERVER_PORT=$PLUMA_SERVER_PORT
 	SERVER_IPV6=
+	# The stand's CDN speaks plain HTTP; only a development build takes it.
+	DEV_CDN_HTTP=$PLUMA_SERVER_IPV4
 	cp config/dev/server_public.pem "$tmp/key.pem"
 	edges=${PLUMA_EDGE_WS_URLS:-}
 	;;
@@ -52,6 +54,6 @@ python3 -I "$tmp/pluma-ios/ci/patch.py" --core --source "$dir/submodules/telegra
 	--tgcalls "$dir/submodules/tgcalls" \
 	--upstream "$tmp/pluma-ios/upstream.env" --app "$tmp/pluma-ios/config/app.env" \
 	--server-ipv4 "$SERVER_IPV4" --server-port "$SERVER_PORT" --server-ipv6 "${SERVER_IPV6:-}" \
-	--rsa-public-key "$tmp/key.pem" --team-id 0000000000 --edge-ws-urls "$edges"
+	--rsa-public-key "$tmp/key.pem" --team-id 0000000000 --dev-cdn-http "${DEV_CDN_HTTP:-}" --edge-ws-urls "$edges"
 python3 -I ci/patch.py --source "$dir" --app config/app.env --target "$target"
 echo "configure: $target build"

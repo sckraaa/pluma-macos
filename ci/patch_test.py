@@ -29,6 +29,7 @@ import area_calls  # noqa: E402
 import area_features  # noqa: E402
 import area_identity  # noqa: E402
 import area_music  # noqa: E402
+import area_music_core  # noqa: E402
 import area_visual  # noqa: E402
 import patch  # noqa: E402
 from plumatree import Config, PatchError, Tree, load_env  # noqa: E402
@@ -106,6 +107,16 @@ class ConfigTest(unittest.TestCase):
             with self.subTest(**changes), mock.patch.dict(os.environ, NO_SERVER_ENV), \
                     self.assertRaisesRegex(PatchError, setting):
                 area_identity.check_config(c)
+
+    def test_music(self):
+        # The repository's setting: declared to the development server only.
+        self.assertEqual(load_env(APP_ENV)["PLUMA_MUSIC"], "dev")
+        self.assertEqual(Config(app_env(), "dev").music_version, 1)
+        self.assertEqual(Config(app_env(), "server").music_version, 0)
+        self.assertEqual(Config(app_env(PLUMA_MUSIC="release"), "server").music_version, 1)
+        for value in ("", "1", "off"):
+            with self.subTest(value=value), self.assertRaisesRegex(PatchError, "PLUMA_MUSIC"):
+                Config(app_env(PLUMA_MUSIC=value), "dev")
 
     def test_a_server_build_needs_the_update_key(self):
         c = Config(app_env(PLUMA_SPARKLE_PUBLIC_KEY=""), "server")
@@ -189,6 +200,7 @@ class WholePatchTest(unittest.TestCase):
             (area_features, area_features.edits(self.c)),
             (area_visual, area_visual._all_edits()),
             (area_calls, area_calls.EDITS),
+            (area_music_core, area_music_core.edits(self.c)),
         )
         for area, edits in areas:
             # Edits that remove text leave nothing to find; the rest is sampled
@@ -343,6 +355,78 @@ class MusicTest(unittest.TestCase):
             with self.assertRaisesRegex(PatchError, "1 occurrences of '504C554D414D555349430001'"):
                 area_music.patch(tree, None)
 
+
+
+class MusicCoreTest(unittest.TestCase):
+    """The capabilities in the params and the section's messages, on the
+    files of the edits alone."""
+
+    LAB_TEXT = "let a = NetworkInitializationArguments(networkEngineFactory: LabOfflineEngineFactory(engines: engines))\n"
+
+    def tree(self, root, c):
+        (root / "Telegram-Mac.xcworkspace").mkdir(parents=True)
+        texts = {}
+        for rel, old, _, count in area_music_core.edits(c):
+            texts[rel] = texts.get(rel, "") + old * count
+        for rel in (area_music_core.APP_DELEGATE, area_music_core.SHARE_CONTROLLER):
+            texts[rel] += "        let a = NetworkInitializationArguments(apiId: 1, appData: appData, )\n"
+        texts[area_music_core.LAB] = self.LAB_TEXT
+        texts[area_music_core.CORE_SCHEME] = area_music_core.music_schema.with_own("a#00000001 = A;\n\n---functions---\n\nb#00000002 = A;")
+        texts[area_music_core.CORE_MEDIA] = ""
+        texts["packages/Other/Sources/Other/A.swift"] = "let a = 1\n"
+        for rel, text in texts.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text)
+        return Tree(root)
+
+    @contextlib.contextmanager
+    def patched(self, target="server", **changes):
+        c = Config(app_env(**changes), target)
+        with tempfile.TemporaryDirectory() as d:
+            tree = self.tree(pathlib.Path(d), c)
+            area_music_core.patch(tree, c)
+            area_music_core.verify(tree, c)
+            yield tree, c
+
+    def test_music_is_declared_only_where_it_can_be_shown(self):
+        with self.patched() as (tree, c):
+            config = tree.read(area_music_core.API_CONFIG)
+            self.assertIn('        return ["pluma_cdn": 1]\n', config)
+            self.assertNotIn("pluma_music", config)
+            tree.write(area_music_core.API_CONFIG, config + '// "pluma_music"\n')
+            with self.assertRaisesRegex(PatchError, "declared by a build that cannot show"):
+                area_music_core.verify(tree, c)
+        for target, changes in (("dev", {}), ("server", {"PLUMA_MUSIC": "release"})):
+            with self.subTest(target=target), self.patched(target, **changes) as (tree, c):
+                self.assertIn('        return ["pluma_cdn": 1, "pluma_music": 1]\n', tree.read(area_music_core.API_CONFIG))
+
+    def test_both_processes_send_the_params_at_once(self):
+        with self.patched() as (tree, c):
+            for rel in (area_music_core.APP_DELEGATE, area_music_core.SHARE_CONTROLLER):
+                text = tree.read(rel)
+                self.assertLess(text.index(".single(ApiEnvironment.plumaParams)"), text.index("putNext(ApiEnvironment.appData)"))
+                for damaged in (text.replace("appData: appData, ", "appData: .single(nil), "),
+                                text + "let b = NetworkInitializationArguments()\n"):
+                    tree.write(rel, damaged)
+                    with self.assertRaisesRegex(PatchError, "a process may connect without the params"):
+                        area_music_core.verify(tree, c)
+                    tree.write(rel, text)
+            other = "packages/Other/Sources/Other/A.swift"
+            tree.write(other, "let a = NetworkInitializationArguments()\n")
+            with self.assertRaisesRegex(PatchError, "another place connects"):
+                area_music_core.verify(tree, c)
+            tree.write(other, "")
+            tree.write(area_music_core.LAB, self.LAB_TEXT.replace("LabOfflineEngineFactory", "RustNetworkEngineFactory"))
+            with self.assertRaisesRegex(PatchError, "the lab's network is not the offline one"):
+                area_music_core.verify(tree, c)
+
+    def test_an_older_core_is_refused(self):
+        with self.patched() as (tree, c):
+            line = area_music_core.music_schema.own()[1][0]
+            tree.write(area_music_core.CORE_SCHEME, tree.read(area_music_core.CORE_SCHEME).replace(line + "\n", ""))
+            for run in (area_music_core.patch, area_music_core.verify):
+                with self.assertRaisesRegex(PatchError, "PLUMA_IOS_REF"):
+                    run(tree, c)
 
 if __name__ == "__main__":
     unittest.main()

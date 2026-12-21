@@ -20,10 +20,11 @@ import area_features  # noqa: E402
 import area_visual  # noqa: E402
 import area_calls  # noqa: E402
 import area_music  # noqa: E402
+import area_music_core  # noqa: E402
 
 # The order matters only where two areas touch one file: each module's edits
 # expect the text the modules before it left.
-AREAS = (area_identity, area_brand, area_features, area_visual, area_calls, area_music)
+AREAS = (area_identity, area_brand, area_features, area_visual, area_calls, area_music, area_music_core)
 
 
 # --- The core --------------------------------------------------------------
