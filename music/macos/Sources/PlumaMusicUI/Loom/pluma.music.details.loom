@@ -1,0 +1,113 @@
+import plumaMusic
+import ui
+import "./pluma.music.parts.loom"
+
+meta barButtons = "bar"
+meta structuralAnimation = 0.2
+
+state page = ["state": "loading", "kind": "", "title": "", "subtitle": "", "about": "", "cover": "", "icon": "note", "round": false, "colors": nil, "header": true, "playable": true, "canSave": false, "saved": false, "own": false, "key": "", "tracks": [], "cards": [], "cardsTitle": "", "numbered": false, "hasMore": false, "empty": "", "error": ""] from plumaMusic.details()
+state playback = ["track": "", "phase": ""] from plumaMusic.playback()
+state bar = [] from plumaMusic.pageBar()
+state order = nil
+state size = ["width": 640, "height": 0]
+state menuKey = ""
+state menuList = ""
+
+func isNarrow() = size.width < 600
+func rows() = order ?? page.tracks
+func moved(l, from, to) = from < to ? slice(l, 0, from) + slice(l, from + 1, to + 1) + [l[from]] + slice(l, to + 1, count(l)) : slice(l, 0, to) + [l[from]] + slice(l, to, from) + slice(l, from + 1, count(l))
+
+on change(name) { if name == "page" { order = nil } }
+on retry() { plumaMusic.retry("page") }
+on loadMore(id) { if id == "page" { plumaMusic.loadMore("page") } }
+on itemMenu(key, list) {
+    menuKey = key
+    menuList = list
+    let items = plumaMusic.menu(key, list)
+    if count(items) > 0 { ui.menu("picked", items) }
+}
+on picked(action) {
+    if action == "delete" {
+        ui.confirm("deleted", l10n("Pluma.Music.DeletePlaylist"), l10n("Pluma.Music.DeletePlaylistText"), l10n("Modal.Delete"), true)
+    } else {
+        plumaMusic.pick(action, menuKey, menuList)
+    }
+}
+on deleted() { plumaMusic.pick("delete", menuKey, "") }
+on barButton(id) {
+    if id == "clear" {
+        ui.confirm("cleared", l10n("Pluma.Music.ClearHistory"), l10n("Pluma.Music.ClearHistoryText"), l10n("Pluma.Music.ClearHistory"), true)
+    } else if id == "new" {
+        plumaMusic.newPlaylist()
+    }
+}
+on cleared() { plumaMusic.clearHistory() }
+on reordered(from, to) {
+    let list = rows()
+    if page.own && from >= 0 && to >= 0 && from < count(list) && to < count(list) && from != to {
+        order = moved(list, from, to)
+        plumaMusic.move(from, to)
+    }
+}
+on orderFailed() { order = nil }
+
+component PageActions(wide) {
+    HStack(spacing: 8) {
+        if page.playable && count(page.tracks) > 0 {
+            MusicButton(title: l10n("Pluma.Music.Listen"), icon: "play", id: "playAll", filled: true).frame(width: wide ? nil : 128).grow(wide ? 1 : 0).onTap { plumaMusic.playAll(page.key) }
+            MusicButton(title: l10n("Pluma.Music.Shuffle"), icon: "shuffle", id: "shuffleAll").frame(width: wide ? nil : 128).grow(wide ? 1 : 0).onTap { plumaMusic.shuffleAll(page.key) }
+        }
+        if page.canSave { ImageHeart(saved: page.saved, key: page.key, color: "accent", side: 20) }
+        ZStack { MusicIcon(name: "more", side: 20, color: "accent") }.frame(width: 30, height: 30).tapOnPress().id("pageMore")
+            .accessibility(l10n("VoiceOver.Common.More"), role: "button").onTap { emit("itemMenu", page.key, "") }
+        if !wide { Spacer() }
+    }.fillWidth()
+}
+
+component PageHeader() {
+    let side = isNarrow() ? 108 : 148
+    VStack(spacing: 0, alignment: .leading) {
+        HStack(spacing: isNarrow() ? 16 : 20, alignment: .center) {
+            MusicCover(source: page.cover, side: side, radius: 12, round: page.round, icon: page.icon, colors: page.colors).id("cover")
+            VStack(spacing: 0, alignment: .leading) {
+                Text(page.title).font(size: 22, weight: .bold).color(.text).lineLimit(2).id("pageTitle").accessibility(page.title, role: "header")
+                if page.subtitle != "" { Text(page.subtitle).font(size: 13).color(.secondary).lineLimit(2).margin(top: 4).id("pageSubtitle") }
+                if page.about != "" { Text(page.about).font(size: 13).color(.text).lineLimit(3).margin(top: 8).id("pageAbout") }
+                if page.state == "ready" && !isNarrow() { Spacer().frame(height: 14); PageActions(wide: false) }
+            }.grow()
+        }.fillWidth()
+        if page.state == "ready" && isNarrow() { Spacer().frame(height: 16); PageActions(wide: true) }
+    }.padding(h: 24, top: 20, bottom: 18).fillWidth()
+}
+
+ScrollView {
+    VStack(spacing: 0, alignment: .leading) {
+        if page.header { PageHeader() } else { Spacer().frame(height: 6) }
+        if page.state == "loading" {
+            MusicLoadingRows(rows: 10, inset: 24)
+        } else if page.state == "failed" {
+            MusicNotice(title: l10n(page.error == "gone" ? "Pluma.Music.NothingFound" : "Pluma.Music.Unavailable"), text: "", retry: page.error != "gone")
+        } else if count(page.tracks) + count(page.cards) == 0 {
+            MusicNotice(title: l10n("Pluma.Music.Empty"), text: page.empty)
+        } else {
+            if page.kind == "artist" && count(page.tracks) > 0 { MusicShelfTitle(title: l10n("Pluma.Music.Popular"), inset: 24) }
+            if page.own {
+                List(spacing: 0) {
+                    for row in rows() key row.key { MusicTrackRow(row: row, list: "page", playback: playback, inset: 24) }.onMove { emit("reordered", from, to) }
+                }
+            } else {
+                List(spacing: 0) {
+                    for row, i in page.tracks key row.key { MusicTrackRow(row: row, list: "page", playback: playback, number: page.numbered ? i + 1 : 0, inset: 24) }
+                }
+            }
+            if count(page.cards) > 0 {
+                if page.cardsTitle != "" { MusicShelfTitle(title: page.cardsTitle, inset: 24) }
+                List(spacing: 0) {
+                    for card in page.cards key card.key { CardRow(card: card).padding(h: 10) }
+                }
+            }
+            if page.hasMore { HStack { Spinner() }.pixelCenter().frame(height: 44).fillWidth() }
+        }
+        Spacer().frame(height: 24)
+    }.fillWidth()
+}.background(.background).fillWidth().fillHeight().geometry($size).id("pageScroll").loadMore(id: "page", hasMore: page.hasMore, token: count(page.tracks) + count(page.cards))

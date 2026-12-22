@@ -1,0 +1,47 @@
+{
+ "width": 360,
+ "height": 420,
+ "libraries": {
+  "plumaMusic.ownPlaylists": {
+   "value": {
+    "state": "ready",
+    "hasMore": false,
+    "items": [
+     {
+      "key": "playlist:0",
+      "title": "В дорогу",
+      "subtitle": "",
+      "detail": "",
+      "cover": "",
+      "icon": "playlist",
+      "round": false,
+      "colors": null
+     },
+     {
+      "key": "playlist:1",
+      "title": "Тихий вечер",
+      "subtitle": "",
+      "detail": "",
+      "cover": "",
+      "icon": "playlist",
+      "round": false,
+      "colors": null
+     },
+     {
+      "key": "playlist:2",
+      "title": "Бег",
+      "subtitle": "",
+      "detail": "",
+      "cover": "",
+      "icon": "playlist",
+      "round": false,
+      "colors": null
+     }
+    ]
+   }
+  }
+ },
+ "scenarios": {
+  "default": {}
+ }
+}

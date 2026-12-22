@@ -1,0 +1,14 @@
+test "a playlist needs a name" {
+    set(name: "  ")
+    handle("primary")
+    expectCall("plumaMusic.savePlaylist", count: 0)
+}
+
+test "saves once and says when it was not saved" {
+    handle("primary")
+    handle("primary")
+    expectCall("plumaMusic.savePlaylist", args: ["saved", "В дорогу", ""], count: 1)
+    handle("saved", args: [false, ""])
+    expectCall("ui.toast")
+    expect(!state("saving"))
+}

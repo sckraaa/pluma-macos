@@ -1,0 +1,44 @@
+test "an album plays, shuffles and is saved" {
+    tap("playAll")
+    expectCall("plumaMusic.playAll", args: ["album:3"])
+    tap("shuffleAll")
+    expectCall("plumaMusic.shuffleAll", args: ["album:3"])
+    tap("heart-album:3")
+    expectCall("plumaMusic.toggleSaved", args: ["album:3"])
+    tap("row-track:4")
+    expectCall("plumaMusic.play", args: ["track:4", "page"])
+}
+
+test "the tracks of the account's own playlist are put in order" {
+    scenario("playlist")
+    move("row-track:1", to: 2)
+    expectCall("plumaMusic.move", args: [0, 2])
+    expect(state("order")[0].id == "2" && state("order")[2].id == "1")
+    handle("orderFailed")
+    expect(state("order") == nil)
+}
+
+test "another's list keeps its order" {
+    handle("reordered", args: [0, 2])
+    expectCall("plumaMusic.move", count: 0)
+}
+
+test "a playlist is deleted only after a yes" {
+    scenario("playlist")
+    handle("itemMenu", args: ["playlist:1", ""])
+    handle("picked", args: ["delete"])
+    expectCall("plumaMusic.pick", count: 0)
+    handle("deleted")
+    expectCall("plumaMusic.pick", args: ["delete", "playlist:1", ""])
+}
+
+test "a deleted playlist offers no retry" {
+    scenario("gone")
+    expect(element("noticeTitle").visible && !element("retry").exists)
+}
+
+test "a failure is asked again" {
+    scenario("failed")
+    tap("retry")
+    expectCall("plumaMusic.retry", args: ["page"])
+}

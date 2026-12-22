@@ -1,29 +1,48 @@
 """Pluma's edits of the app: the Music section (task 128 of the server
-repository, ADR 0077 section 11).
+repository, ADR 0077 sections 10 and 11).
 
-- Its sources are the Swift package of music/macos (ci/music.py checks it),
+- Its screens are the Swift package of music/macos (ci/music.py checks it),
   which goes to packages/PlumaMusicUI as it is and is linked to the Telegram
   target the way upstream links NewsUI: a folder reference in the Packages
   group, the product among the target's package dependencies and in its
   Frameworks phase. The app's build compiles it, so a file of the catalog that
   does not compile fails the build of CI. tools/l10n finds the package by its
   Package.swift, as it finds every package.
+- What has to be inside a module of upstream's is in music/macos-<part>, whose
+  files go beside that module's own (PARTS): the queue of the section in the
+  app's player, and the declarations of the functions its Loom documents call.
+- The edits that let them in, put the section's tab in the place of News and
+  show its queue in the player's bar are in ci/area_music_edits.py.
 - Its texts are keys of music/strings.json, the table of the five clients,
   which go into the English strings; the server's language pack has the other
   languages (pkg/langpack own.json and patchkeys.json, macos).
-- ci/music.py keeps any address but Pluma's out of the package and the texts;
-  verify checks the package in the tree again, the generated strings included.
+- ci/music.py keeps any address but Pluma's out of the files and the texts;
+  verify checks them in the tree again, the generated strings included.
 """
 from plumatree import PatchError
 
+import area_music_edits as edits
 import music as music_catalog
 
 PACKAGE = "PlumaMusicUI"
 MUSIC_DIR = f"packages/{PACKAGE}"
 PROJECT = "Telegram.xcodeproj/project.pbxproj"
 STRINGS = "Telegram-Mac/en.lproj/Localizable.strings"
-READERS = {".swift": "swift"}
+# A Loom document has Swift's comments and strings, interpolation included; the
+# strings of a JSON fixture are read by the same rules.
+READERS = {".swift": "swift", ".loom": "swift", ".json": "swift"}
+# The directories of music/ whose files join a module of upstream's or of the
+# core, and where they go.
+PARTS = (
+    ("macos-player", "packages/AudioPlayerCore/Sources/AudioPlayerCore"),
+    ("macos-player-tests", "packages/AudioPlayerCore/Tests/AudioPlayerCoreTests"),
+    ("macos-loom", "packages/LoomTelegram/Sources/LoomTelegram"),
+    ("macos-core", edits.CORE_REQUESTS.rpartition("/")[0]),
+)
 BUNDLED = ("en",)
+# A text with a parameter, which the table has no form for; the server's language
+# pack has it in every language (pkg/langpack own.json).
+PARAMETER_STRINGS = (("Pluma.Music.RadioSource", {"en": "Radio data: %@"}),)
 STRINGS_HEAD = "// pluma: the Music section (ADR 0077 of the server).\n"
 # What tools/l10n writes into the package once its code reads a string.
 GENERATED_STRINGS = f"Sources/{PACKAGE}/Strings+{PACKAGE}.swift"
@@ -65,13 +84,24 @@ def sources():
     """The package and the app's strings, checked (ci/music.py)."""
     try:
         files = music_catalog.catalog_files("macos", READERS)
-        entries = music_catalog.strings("macos", BUNDLED)
+        entries = music_catalog.strings("macos", BUNDLED) + list(PARAMETER_STRINGS)
     except music_catalog.CatalogError as e:
         raise PatchError(str(e)) from None
     manifest = dict(files).get("Package.swift", "")
     if manifest.count(f'\n    name: "{PACKAGE}",\n') != 1 or f'.library(name: "{PACKAGE}", targets: ["{PACKAGE}"])' not in manifest:
         raise PatchError(f"music/macos/Package.swift: not the package {PACKAGE} with its library")
     return files, entries
+
+
+def parts():
+    """[(path in the tree, text)] of the files of PARTS, checked."""
+    files = []
+    for part, target in PARTS:
+        try:
+            files += [(f"{target}/{rel}", text) for rel, text in music_catalog.catalog_files(part, READERS)]
+        except music_catalog.CatalogError as e:
+            raise PatchError(str(e)) from None
+    return files
 
 
 def strings_entry(key, english):
@@ -99,6 +129,15 @@ def patch(tree, c):
         path = base / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode("utf-8"))
+    if tree.exists(edits.CORE_REQUESTS):
+        raise PatchError(f"{edits.CORE_REQUESTS}: the core patch of PLUMA_IOS_REF has the section's requests now; "
+                         "remove music/macos-core and CORE_EDITS (ci/area_music_edits.py)")
+    for rel, text in parts():
+        if tree.exists(rel):
+            raise PatchError(f"{rel}: already there; upstream has a file of that name")
+        tree.path(rel).write_bytes(text.encode("utf-8"))
+    for rel, old, new, count in edits.EDITS + edits.CORE_EDITS:
+        tree.replace(rel, old, new, count)
     for object_id in (BUILD_FILE_ID, FOLDER_ID, PRODUCT_ID):
         tree.expect(PROJECT, object_id, 0)
     for anchor, added in PROJECT_EDITS:
@@ -120,6 +159,13 @@ def verify(tree, c):
     for rel, text in files:
         if not (base / rel).is_file() or (base / rel).read_text(encoding="utf-8") != text:
             raise PatchError(f"{MUSIC_DIR}/{rel}: not the file of music/macos")
+    for rel, text in parts():
+        if not tree.exists(rel) or tree.read(rel) != text:
+            raise PatchError(f"{rel}: not the file of music/")
+    for rel, old, new, count in edits.EDITS + edits.CORE_EDITS:
+        found = tree.read(rel)
+        if found.count(new) != count or (old not in new and old in found):
+            raise PatchError(f"{rel}: an edit of the Music section is not there ({new.strip().splitlines()[-1][:80]!r})")
     # Besides the catalog's files, the package holds only the strings
     # tools/l10n generates for it; all of them are checked as the catalog is.
     keys = music_catalog.table_keys()

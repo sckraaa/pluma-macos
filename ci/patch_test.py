@@ -200,6 +200,7 @@ class WholePatchTest(unittest.TestCase):
             (area_features, area_features.edits(self.c)),
             (area_visual, area_visual._all_edits()),
             (area_calls, area_calls.EDITS),
+            (area_music, area_music.edits.EDITS + area_music.edits.CORE_EDITS),
             (area_music_core, area_music_core.edits(self.c)),
         )
         for area, edits in areas:
@@ -270,6 +271,14 @@ class MusicTest(unittest.TestCase):
         (root / area_music.PROJECT).write_text(project)
         (root / area_music.STRINGS).parent.mkdir(parents=True)
         (root / area_music.STRINGS).write_bytes(b"\xff\xfe" + self.STRINGS.encode("utf-16-le"))
+        texts = {}
+        for rel, old, _, count in area_music.edits.EDITS + area_music.edits.CORE_EDITS:
+            texts[rel] = texts.get(rel, "") + (old + "\n") * count
+        for rel, text in texts.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text)
+        for _, target in area_music.PARTS:
+            (root / target).mkdir(parents=True, exist_ok=True)
         return Tree(root)
 
     def catalog(self, root, files, entries=()):
@@ -278,6 +287,9 @@ class MusicTest(unittest.TestCase):
         for rel, text in files.items():
             (base / "macos" / rel).parent.mkdir(parents=True, exist_ok=True)
             (base / "macos" / rel).write_text(text)
+        for part, _ in area_music.PARTS:
+            (base / part).mkdir(parents=True, exist_ok=True)
+            (base / part / f"Pluma-{part}.swift").write_text("")
         (base / "strings.json").write_text(__import__("json").dumps({"strings": list(entries)}))
         return mock.patch.object(area_music.music_catalog, "CATALOG", base)
 
@@ -298,8 +310,13 @@ class MusicTest(unittest.TestCase):
                           "\t\t\t\t504C554D414D555349430002 /* PlumaMusicUI */,\n\t\t/* after */\n", project)
             self.assertIn("504C554D414D555349430002 /* PlumaMusicUI */ = {isa = PBXFileReference; lastKnownFileType = folder; "
                           "name = PlumaMusicUI; path = packages/PlumaMusicUI; sourceTree = \"<group>\"; };\n", project)
-            self.assertEqual(self.strings(tree), self.STRINGS + '\n// pluma: the Music section (ADR 0077 of the server).\n'
-                                                                '"Pluma.Music.Title" = "Music";\n')
+            strings = self.strings(tree)
+            self.assertTrue(strings.startswith(self.STRINGS + '\n// pluma: the Music section (ADR 0077 of the server).\n'))
+            self.assertIn('"Pluma.Music.Title" = "Music";\n', strings)
+            self.assertIn('"Pluma.Music.RadioSource" = "Radio data: %@";\n', strings)
+            for part, target in area_music.PARTS:
+                for path in (REPO / "music" / part).iterdir():
+                    self.assertEqual(tree.read(f"{target}/{path.name}"), path.read_text())
             # What tools/l10n generates for the package is checked as the catalog is.
             generated = tree.path("packages/PlumaMusicUI/Sources/PlumaMusicUI/Strings+PlumaMusicUI.swift")
             generated.write_text('let a = "https://example.org"\n')
@@ -321,7 +338,8 @@ class MusicTest(unittest.TestCase):
                 area_music.patch(tree, None)
                 area_music.verify(tree, None)
                 self.assertEqual(self.strings(tree), self.STRINGS + "\n// pluma: the Music section (ADR 0077 of the server).\n"
-                                                                    '"Pluma.Music.Title" = "The \\"Music\\"";\n')
+                                                                    '"Pluma.Music.Title" = "The \\"Music\\"";\n'
+                                                                    '"Pluma.Music.RadioSource" = "Radio data: %@";\n')
 
     def test_foreign_address(self):
         cases = (('let cover = URL(string: "https://i.ytimg.com/vi/x/hq.jpg")\n', "https://i.ytimg.com"),
@@ -341,6 +359,25 @@ class MusicTest(unittest.TestCase):
             with self.catalog(root, {"Package.swift": self.MANIFEST.replace("PlumaMusicUI", "Other")}):
                 with self.assertRaisesRegex(PatchError, "not the package PlumaMusicUI"):
                     area_music.patch(self.tree(root / "tree"), None)
+
+    def test_undone_edit(self):
+        with tempfile.TemporaryDirectory() as d:
+            tree = self.tree(pathlib.Path(d))
+            area_music.patch(tree, None)
+            for rel, old, new, _ in area_music.edits.EDITS + area_music.edits.CORE_EDITS:
+                with self.subTest(file=rel, edit=new.strip()[:60]):
+                    text = tree.read(rel)
+                    tree.write(rel, text.replace(new, old, 1))
+                    with self.assertRaisesRegex(PatchError, "an edit of the Music section is not there"):
+                        area_music.verify(tree, None)
+                    tree.write(rel, text)
+
+    def test_a_core_with_the_requests(self):
+        with tempfile.TemporaryDirectory() as d:
+            tree = self.tree(pathlib.Path(d))
+            tree.path(area_music.edits.CORE_REQUESTS).write_text("")
+            with self.assertRaisesRegex(PatchError, "remove music/macos-core"):
+                area_music.patch(tree, None)
 
     def test_project(self):
         with tempfile.TemporaryDirectory() as d:

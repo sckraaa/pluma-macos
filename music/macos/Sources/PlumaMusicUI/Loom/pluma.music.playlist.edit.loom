@@ -1,0 +1,46 @@
+import plumaMusic
+import ui
+
+title "Pluma.Music.EditPlaylist"
+meta presentation = "modal"
+meta button = "Modal.Save"
+meta buttonState = "button"
+meta returnKey = "primary"
+
+state name = ""
+state about = ""
+state saving = false
+state button = ["title": "Modal.Save", "enabled": false]
+
+func validName() = trim(name) != "" && utf16(trim(name)) <= 128
+
+on refresh() { button = ["title": "Modal.Save", "enabled": validName() && !saving] }
+on input(id, text) { emit("refresh") }
+on submit(id) { emit("primary") }
+on primary() {
+    if !validName() {
+        ui.shake("name")
+    } else if !saving {
+        saving = true
+        emit("refresh")
+        plumaMusic.savePlaylist("saved", trim(name), trim(about))
+    }
+}
+on saved(done, field) {
+    saving = false
+    emit("refresh")
+    if done {
+        ui.done(true)
+    } else if field != "" {
+        ui.shake(field)
+    } else {
+        ui.toast(l10n("Pluma.Music.ActionFailed"))
+    }
+}
+
+Screen {
+    Card { InputRow(text: $name, id: "name", placeholder: l10n("Pluma.Music.PlaylistName"), limit: 128) }
+    SectionGap()
+    Card { InputRow(text: $about, id: "about", placeholder: l10n("Pluma.Music.PlaylistAbout"), limit: 255, counter: true) }
+    SectionGap()
+}

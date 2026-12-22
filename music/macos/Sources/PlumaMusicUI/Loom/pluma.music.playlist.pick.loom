@@ -1,0 +1,55 @@
+import plumaMusic
+import ui
+import "./pluma.music.parts.loom"
+
+title "Pluma.Music.AddToPlaylist"
+meta presentation = "modal"
+
+state list = ["state": "loading", "items": [], "hasMore": false] from plumaMusic.ownPlaylists()
+state adding = ""
+
+on retry() { plumaMusic.retry("picker") }
+on loadMore(id) { plumaMusic.loadMore("picker") }
+on choose(key) {
+    if adding == "" {
+        adding = key
+        plumaMusic.addTo("added", key)
+    }
+}
+on added(done) {
+    adding = ""
+    if done {
+        ui.toast(l10n("Pluma.Music.AddedToPlaylist"))
+        ui.done(true)
+    } else {
+        ui.toast(l10n("Pluma.Music.ActionFailed"))
+    }
+}
+
+ScrollView {
+    VStack(spacing: 0) {
+        HStack(spacing: 10) {
+            ZStack { MusicIcon(name: "plus", side: 20, color: "accent") }.frame(width: 40, height: 40).background("accent@0.12").cornerRadius(6)
+            Text(l10n("Pluma.Music.NewPlaylist")).font(size: 14).color(.accent).lineLimit(1)
+            Spacer()
+        }.padding(h: 14).frame(height: 52).fillWidth().hoverColor("text@0.04").id("new").accessibility(l10n("Pluma.Music.NewPlaylist"), role: "button")
+            .onTap { plumaMusic.newPlaylistWithTracks("added") }
+        if list.state == "loading" {
+            MusicLoadingRows(rows: 5)
+        } else if list.state == "failed" {
+            MusicNotice(title: l10n("Pluma.Music.Unavailable"), text: "", retry: true)
+        } else {
+            List(spacing: 0) {
+                for card in list.items key card.key {
+                    HStack(spacing: 10) {
+                        MusicCover(source: card.cover, side: 40, icon: "playlist")
+                        Text(card.title).font(size: 13, weight: .medium).color(.text).lineLimit(1).grow()
+                        if adding == card.key { Spinner().frame(width: 18, height: 18) }
+                    }.padding(h: 14).frame(height: 52).fillWidth().hoverColor("text@0.04").pressColor("text@0.08").id("row-" + card.key)
+                        .accessibility(card.title, role: "button").onTap { emit("choose", card.key) }
+                }
+            }.loadMore(id: "picker", hasMore: list.hasMore, token: count(list.items))
+        }
+        Spacer().frame(height: 14)
+    }.fillWidth()
+}.frame(height: 420).fillWidth()
