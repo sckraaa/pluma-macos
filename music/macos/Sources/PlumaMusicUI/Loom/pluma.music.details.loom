@@ -13,6 +13,8 @@ state downloads = [:] from plumaMusic.downloads()
 state order = nil
 state wide = false
 state buttons = 0
+state back = true
+state name = ""
 state radius = 0
 state bottomInset = 0
 state size = ["width": 640, "height": 0]
@@ -53,6 +55,8 @@ on barButton(id) {
     }
 }
 on downloadsRemoved() { plumaMusic.removeDownloads() }
+on insets(bottom) { bottomInset = bottom }
+on setButtons(value) { buttons = value }
 on toTop() { scroll.to("pageScroll", "top") }
 on cleared() { plumaMusic.clearHistory() }
 on reordered(from, to) {
@@ -115,7 +119,7 @@ component PageHeader() {
             }.grow()
         }.fillWidth()
         if page.state == "ready" && isNarrow() { Spacer().frame(height: 16); PageActions(fill: true) }
-    }.padding(h: inset(), top: wide ? 28 : 20, bottom: 18).fillWidth()
+    }.padding(h: inset(), top: wide ? (back || count(bar) > 0 ? 8 : 28) : 20, bottom: 18).fillWidth()
 }
 
 component PageTracks() {
@@ -150,29 +154,24 @@ component PageCards() {
 }
 
 component PageBar() {
-    VStack(spacing: 0) {
-        HStack(spacing: 10) {
-            HStack(spacing: 6) {
-                MusicIcon(name: "back", side: 16, color: "accent")
-                Text(l10n("Pluma.Music.Title")).font(size: 15, weight: .medium).color(.text).lineLimit(1)
-            }.padding(leading: 6, trailing: 10).frame(height: 32).cornerRadius(10).hoverColor("text@0.06").pressColor("text@0.1").id("goBack")
+    HStack(spacing: 10) {
+        if back {
+            ZStack { MusicIcon(name: "back", side: 18, color: "text") }.frame(width: 36, height: 36).glass(radius: 18, appearance: "chrome", interactive: true).id("goBack")
                 .accessibility(l10n("VoiceOver.Common.Back"), role: "button").onTap { plumaMusic.back() }
-            Spacer()
-            for button in slice(bar, 0, 2) key button.id {
-                TextButton(title: l10n(button.title), size: 13, padH: 8, padV: 6).id("bar-" + button.id).onTap { emit("barButton", button.id) }
-            }
-        }.padding(leading: max(18, buttons), trailing: 20).frame(height: 56).fillWidth()
-        Divider()
-    }.fillWidth().id("header")
+        }
+        if !page.header { Text(name != "" ? name : page.title).font(size: 28, weight: .bold).color(.text).lineLimit(1).id("pageTitle").accessibility(name != "" ? name : page.title, role: "header") }
+        Spacer()
+        for button in slice(bar, 0, 2) key button.id {
+            TextButton(title: l10n(button.title), size: 13, padH: 8, padV: 6).id("bar-" + button.id).onTap { emit("barButton", button.id) }
+        }
+    }.padding(leading: max(back ? 14 : 28, buttons), trailing: 28, top: page.header ? 0 : 14).frame(height: page.header ? 56 : 70).fillWidth().id("header")
 }
 
 VStack(spacing: 0) {
-    if wide { PageBar() }
+    if wide && (back || count(bar) > 0 || !page.header) { PageBar() }
     ScrollView {
         VStack(spacing: 0, alignment: .leading) {
-            if page.header { PageHeader() } else if wide {
-                Text(page.title).font(size: 26, weight: .bold).color(.text).lineLimit(1).padding(h: 28, top: 24, bottom: 10).id("pageTitle").accessibility(page.title, role: "header")
-            } else { Spacer().frame(height: 6) }
+            if page.header { PageHeader() } else { Spacer().frame(height: 6) }
             if page.state == "loading" {
                 MusicLoadingRows(rows: 10, inset: inset())
             } else if page.state == "failed" {
@@ -204,7 +203,7 @@ VStack(spacing: 0) {
                 }
                 if page.hasMore { HStack { Spinner() }.pixelCenter().frame(height: 44).fillWidth() }
             }
-            Spacer().frame(height: 24)
+            Spacer().frame(height: 24 + bottomInset)
         }.fillWidth()
     }.fillWidth().grow().id("pageScroll").loadMore(id: "page", hasMore: page.hasMore, token: count(page.tracks) + count(page.cards))
-}.background(wide ? "card" : "background").fillWidth().fillHeight().geometry($size).id("pageRoot")
+}.background(.background).fillWidth().fillHeight().geometry($size).id("pageRoot")

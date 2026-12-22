@@ -113,7 +113,7 @@ final class PlumaMusicPlayer: NSObject, APDelegate {
         guard let context else {
             return nil
         }
-        let controller = PlumaMusicPlayerController(context: context, source: PlumaMusicPlayerSource(engine: engine), tracks: tracks, startingAt: trackId, position: position, shuffled: shuffled, isPreview: isPreview, baseRate: FastSettings.playingMusicRate, volume: FastSettings.volumeRate)
+        let controller = PlumaMusicPlayerController(context: context, source: PlumaMusicPlayerSource(engine: engine), tracks: tracks, startingAt: trackId, position: position, shuffled: shuffled, isPreview: isPreview, volume: FastSettings.volumeRate)
         controller?.trackFailed = { [weak self] track, error in
             self?.trackFailed?(track, error)
         }

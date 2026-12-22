@@ -3,11 +3,11 @@ test "the controls run the player" {
     expectCall("plumaMusic.control", args: ["play"])
     tap("next")
     expectCall("plumaMusic.control", args: ["next"])
-    tap("shuffle")
-    expectCall("plumaMusic.control", args: ["shuffle"])
+    tap("previous")
+    expectCall("plumaMusic.control", args: ["previous"])
     tap("forward")
     expectCall("plumaMusic.share", args: ["track:1"])
-    tap("close")
+    handle("picked", args: ["close"])
     expectCall("plumaMusic.control", args: ["close"])
 }
 

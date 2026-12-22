@@ -46,8 +46,13 @@ final class PlumaMusicScreen {
     private var relatedDisposable: Disposable?
     private let relatedPromise = ValuePromise<Int>(0, ignoreRepeated: false)
     private lazy var playerLibrary = PlumaMusicPlayerLibrary(music: music, store: store)
-    /// Goes back in the section's window; in the column of the chats the app's own bar does.
+    /// Goes back in the section's window; in a window of one column the app's own bar does.
     var back: (() -> Void)?
+    /// The column of the sections: what was chosen in it, and what is typed into its field.
+    var sectionChosen: ((String, PlumaMusicPage?) -> Void)?
+    var queryTyped: ((String, Bool) -> Void)?
+    /// A query was chosen beside the column that has the field.
+    var queryChosen: ((String) -> Void)?
     /// The tracks being added to a playlist.
     private let tracksToAdd: [PlumaMusicTrack]
     /// The playlist whose form this is; nil makes a new one.
@@ -205,6 +210,22 @@ final class PlumaMusicScreen {
                     hasMore = value.hasMore
                 }
                 return .record(["state": .string(PlumaMusicScreen.name(state)), "items": .list(items), "hasMore": .bool(hasMore)])
+            }
+        }
+        source(libraries, "playlists") { [weak self] _ in
+            guard let self else {
+                return .complete()
+            }
+            return self.ownPlaylists.value |> deliverOnMainQueue |> map { [weak self] state in
+                guard let self else {
+                    return .null
+                }
+                let value = state.value
+                return .record([
+                    "state": .string(PlumaMusicScreen.name(state)),
+                    "items": .list(value?.playlists.map { self.store.sidebarRecord($0) } ?? []),
+                    "hasMore": .bool(value?.hasMore ?? false)
+                ])
             }
         }
         libraries.implement("plumaMusic.menu") { [weak self] args in
@@ -583,6 +604,7 @@ final class PlumaMusicScreen {
 
     private func menu(key: String, list: String) -> [Value] {
         let separator: Value = .record(["separator": .bool(true)])
+        let closing: Value = .record(["id": .string("close"), "title": .string(localizedString("Navigation.Close")), "icon": .string("menu_close_multiple")])
         var items: [Value] = []
         if let track = store.track(key) {
             if !track.isUnavailable {
@@ -605,6 +627,9 @@ final class PlumaMusicScreen {
             if list == "page", ownPlaylist != nil {
                 items += [separator, item("remove", "RemoveFromPlaylist", "menu_delete", destructive: true)]
             }
+            if list == "bar" {
+                items += [separator, closing]
+            }
             return items
         }
         let kind = PlumaMusicItemStore.split(key).kind
@@ -612,7 +637,8 @@ final class PlumaMusicScreen {
             return [item("radio", "StartRadio", "menu_voice"), item("artist", "OpenArtist", "menu_open_profile")]
         }
         guard let page = store.page(key) else {
-            return []
+            // The bar plays the files of the chats too, which are not of the section.
+            return list == "bar" ? [closing] : []
         }
         switch page {
         case .album, .albumOfTrack, .mix, .playlist:
@@ -691,6 +717,14 @@ final class PlumaMusicScreen {
                 AppActions.perform(.plumaMusicOpenProfile, context)
             }
         }
+        action("chooseSection") { screen, args, _ in
+            let key = args.first?.text ?? ""
+            screen.sectionChosen?(key, screen.store.page(key))
+        }
+        action("typeQuery") { screen, args, _ in
+            screen.queryTyped?(args.first?.text ?? "", args.count > 1 && args[1].isTruthy)
+        }
+        action("chooseQuery") { screen, args, _ in screen.queryChosen?(args.first?.text ?? "") }
         action("back") { screen, _, _ in screen.back?() }
         action("openPlayer") { screen, args, _ in
             if let context = screen.context {

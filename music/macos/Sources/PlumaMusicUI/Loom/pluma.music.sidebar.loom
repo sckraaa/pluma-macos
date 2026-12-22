@@ -1,0 +1,121 @@
+import plumaMusic
+import ui
+import scroll
+import "./pluma.music.parts.loom"
+
+meta background = "clear"
+meta acceptsFocus = false
+meta structuralAnimation = 0.2
+
+state bottomInset = 0
+state section = "home"
+state query = ""
+state typing = false
+state playlists = ["state": "loading", "items": [], "hasMore": false] from plumaMusic.playlists()
+state playback = ["track": "", "phase": ""] from plumaMusic.playback()
+state menuKey = ""
+
+on insets(bottom) { bottomInset = bottom }
+on setSection(key) {
+    section = key
+    if key != "" { query = "" }
+}
+on setQuery(text) {
+    query = text
+    ui.unfocus()
+}
+on focusSearch(text) {
+    ui.focus("search")
+    if text != nil {
+        query = text
+        plumaMusic.typeQuery(text, true)
+    }
+}
+on cancelSearch() {
+    query = ""
+    ui.unfocus()
+    plumaMusic.typeQuery("", false)
+}
+on toTop() { scroll.to("sections", "top") }
+on choose(key) {
+    query = ""
+    ui.unfocus()
+    plumaMusic.chooseSection(key)
+}
+on retry() { plumaMusic.retry("picker") }
+on loadMore(id) { if id == "sections" { plumaMusic.loadMore("picker") } }
+on itemMenu(key) {
+    menuKey = key
+    let items = plumaMusic.menu(key, "")
+    if count(items) > 0 { ui.menu("picked", items) }
+}
+on picked(action) {
+    if action == "delete" {
+        ui.confirm("deleted", l10n("Pluma.Music.DeletePlaylist"), l10n("Pluma.Music.DeletePlaylistText"), l10n("Modal.Delete"), true)
+    } else {
+        plumaMusic.pick(action, menuKey, "")
+    }
+}
+on deleted() { plumaMusic.pick("delete", menuKey, "") }
+
+component SectionRow(title, icon, key) {
+    let chosen = section == key
+    HStack(spacing: 12) {
+        MusicIcon(name: icon, side: 20, color: chosen ? "accent" : "text")
+        Text(title).font(size: 14, weight: .medium).color(chosen ? "accent" : "text").lineLimit(1)
+        Spacer()
+    }.padding(h: 12).frame(height: 38).fillWidth().background(chosen ? "accent@0.16" : "clear").cornerRadius(12, curve: "continuous").hoverColor(chosen ? "clear" : "text@0.05").pressColor("text@0.08")
+        .id("section-" + key).accessibility(title, role: "button", value: chosen ? l10n("VoiceOver.Common.Selected") : "").onTap { emit("choose", key) }
+}
+
+component PlaylistRow(title, subtitle, key, cover = "", favorite = false) {
+    let chosen = section == key
+    HStack(spacing: 10) {
+        if favorite {
+            ZStack {
+                Rect().gradient(colors: ["#6f9bff", "#8f6bff"], start: [0, 0], end: [1, 1]).cornerRadius(8).frame(width: 36, height: 36)
+                MusicIcon(name: "heartFill", side: 17, color: "#ffffff")
+            }.frame(width: 36, height: 36)
+        } else {
+            MusicCover(source: cover, side: 36, radius: 8, icon: "playlist")
+        }
+        VStack(spacing: 1, alignment: .leading) {
+            Text(title).font(size: 13, weight: .medium).color(chosen ? "accent" : "text").lineLimit(1)
+            Text(subtitle).font(size: 12).color(.secondary).lineLimit(1)
+        }.grow()
+    }.padding(h: 10).frame(height: 48).fillWidth().background(chosen ? "accent@0.16" : "clear").cornerRadius(12, curve: "continuous").hoverColor(chosen ? "clear" : "text@0.05").pressColor("text@0.08")
+        .id("section-" + key).accessibility(title, role: "button", value: (chosen ? l10n("VoiceOver.Common.Selected") + ", " : "") + subtitle).onTap { emit("choose", key) }.onMenu { if !favorite { emit("itemMenu", key) } }
+}
+
+VStack(spacing: 0) {
+    ZStack {
+        Text(l10n("Pluma.Music.Title")).font(size: 14, weight: .medium).color(.text).lineLimit(1).id("title").accessibility(role: "header")
+    }.frame(height: 50).fillWidth()
+    VStack {
+        SearchField(l10n("SearchField.Search"), text: $query).background(.card).border(.separator, 1, opacity: 0.75).frame(height: 30).fillWidth().id("search")
+            .onChange { plumaMusic.typeQuery(newValue, typing) }
+            .onFocus {
+                typing = focused
+                plumaMusic.typeQuery(query, focused)
+            }
+    }.frame(height: 30).fillWidth().margin(h: 10)
+    ScrollView {
+        VStack(spacing: 2, alignment: .leading) {
+            SectionRow(title: l10n("Pluma.Music.Main"), icon: "home", key: "home")
+            SectionRow(title: l10n("Pluma.Music.Library"), icon: "library", key: "library")
+            HStack(spacing: 0) {
+                Text(l10n("Pluma.Music.Playlists")).font(size: 13, weight: .medium).color(.secondary).lineLimit(1).accessibility(role: "header")
+                Spacer()
+                MusicRoundButton(icon: "plus", id: "newPlaylist", label: l10n("Pluma.Music.NewPlaylist"), side: 26, glyph: 15).onTap { plumaMusic.newPlaylist() }
+            }.padding(leading: 12, trailing: 8, top: 18, bottom: 6).fillWidth()
+            PlaylistRow(title: l10n("Pluma.Music.FavoriteTracks"), subtitle: l10n("Pluma.Music.FavoriteTracksAbout"), key: "library:tracks", favorite: true)
+            List(spacing: 2) {
+                for item in playlists.items key item.key { PlaylistRow(title: item.title, subtitle: item.subtitle, key: item.key, cover: item.cover) }
+            }
+            if playlists.state == "failed" {
+                TextButton(title: l10n("Pluma.Music.Retry"), size: 13, padH: 12, padV: 8).id("retry").onTap { emit("retry") }
+            }
+            if playlists.hasMore { HStack { Spinner() }.pixelCenter().frame(height: 44).fillWidth() }
+        }.padding(h: 8, top: 12, bottom: 12 + bottomInset).fillWidth()
+    }.fillWidth().grow().id("sections").loadMore(id: "sections", hasMore: playlists.hasMore, token: count(playlists.items))
+}.fillWidth().fillHeight().id("sidebarRoot")

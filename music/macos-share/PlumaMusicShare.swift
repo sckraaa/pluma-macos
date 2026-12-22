@@ -10,6 +10,7 @@ import MessageUtils
 import Postbox
 import Strings
 import SwiftSignalKit
+import TGUIKit
 import TelegramContext
 import TelegramCore
 import TelegramUtils
@@ -47,6 +48,14 @@ public final class PlumaMusicShareObject: ShareObject, ShareDeliveryProviding {
 
     public override var messagesCount: Int {
         return 1
+    }
+
+    /// Several chats are chosen here, and the chat with oneself still says what it is, as in the app's window of one chat.
+    public override func statusString(_ peer: Peer, presence: PeerStatusStringResult?, autoDeletion: Int32?) -> String? {
+        if peer.id == context.peerId {
+            return localizedString("Forward.ToSavedMessages")
+        }
+        return super.statusString(peer, presence: presence, autoDeletion: autoDeletion)
     }
 
     /// Secret chats have no music of the section.

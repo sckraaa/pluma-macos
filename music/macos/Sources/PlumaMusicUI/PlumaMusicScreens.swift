@@ -29,7 +29,7 @@ enum PlumaMusicScreens {
         return controller
     }
 
-    /// Opens a page in the section's window, over the chats when it was not open; a window of one column shows it in the column.
+    /// Opens a page over the section, or over the chat it was opened from; a window of one column shows it in the column.
     /// The page that is there already stays.
     static func open(_ page: PlumaMusicPage, context: any AccountContextProtocol) {
         PlumaMusicPlayerWindow.closeCurrent(context: context)
@@ -37,7 +37,8 @@ enum PlumaMusicScreens {
             window.open(page)
             return
         }
-        if context.layout == .dual, PlumaMusicWindow.openOverChats(page, context: context) {
+        if context.layout == .dual {
+            PlumaMusicWindow.openOverChats(page, context: context)
             return
         }
         let navigation = context.bindings.rootNavigation()

@@ -134,11 +134,20 @@ CHAT_QUEUE_EDITS = (
      "        }\n", 1),
 )
 
-# The bar: the music's own speed, what it says while the server gets a
+# The bar: a track of the section has one speed, what it says while the server gets a
 # recording, its list; a track is no message to go to.
 BAR_EDITS = (
-    (PLAYER_BAR, "    if controller is APChatMusicController {\n",
-     "    if controller is APChatMusicController || controller is PlumaMusicPlayerController { // pluma\n", 2),
+    (PLAYER_BAR, "private func effectivePlayingRate(for controller: APController) -> Double {\n",
+     "private func effectivePlayingRate(for controller: APController) -> Double {\n"
+     "    if controller.plumaHasOneSpeed { // pluma\n"
+     "        return 1\n"
+     "    }\n", 1),
+    # A chat may have files between the tracks, each kind with its speed.
+    (PLAYER_BAR, "        let rate = effectivePlayingRate(for: controller)\n",
+     "        let rate = effectivePlayingRate(for: controller)\n"
+     "        if controller is PlumaMusicTrackPlayer, controller.baseRate != rate { // pluma\n"
+     "            controller.baseRate = rate\n"
+     "        }\n", 1),
     (PLAYER_BAR, "    private var chromeState: APController.State?\n",
      "    private var chromeState: APController.State?\n    private var chromeWaiting: String? // pluma\n", 1),
     (PLAYER_BAR,
@@ -350,6 +359,12 @@ APP_EDITS = (
     (MAIN_VIEW,
      "        defer { entertainmentSidebarNavigationChanged?() }\n",
      "        defer { entertainmentSidebarNavigationChanged?() }\n        music.rootWillChange() // pluma\n", 1),
+    # From the settings to another tab: their page is closed, nothing is opened in its place.
+    (MAIN_VIEW,
+     "            } else {\n                settingsReturn.clear()\n",
+     "            } else {\n                settingsReturn.clear()\n"
+     "                music.isRootReturning = true // pluma\n"
+     "                defer { music.isRootReturning = false }\n", 1),
     (LOOM_INSTALL,
      "    libraries.implementAction(\"ui.confirm\") { args, call in\n",
      "    PlumaMusic.implement(libraries, account: { account($0) }) // pluma\n"

@@ -1079,11 +1079,10 @@
    }
   },
   "wide": {
-   "width": 1240,
+   "width": 880,
    "height": 820,
    "state": {
-    "wide": true,
-    "buttons": 78
+    "wide": true
    }
   },
   "downloads": {
@@ -1274,11 +1273,10 @@
    }
   },
   "wideDownloads": {
-   "width": 1240,
+   "width": 880,
    "height": 820,
    "state": {
-    "wide": true,
-    "buttons": 78
+    "wide": true
    },
    "libraries": {
     "plumaMusic.details": {

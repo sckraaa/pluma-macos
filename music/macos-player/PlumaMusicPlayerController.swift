@@ -103,6 +103,11 @@ public extension PlumaMusicTrackPlayer {
 }
 
 public extension APController {
+    /// The section's music always plays as it was recorded: the speed chosen for the files of the chats is not for it.
+    var plumaHasOneSpeed: Bool {
+        return self is PlumaMusicPlayerController || (self as? PlumaMusicTrackPlayer)?.currentTrack != nil
+    }
+
     /// Rewinds what plays, or says where it begins when there is no sound of it yet; false when it could not be told yet.
     @discardableResult func plumaSeek(to position: Double) -> Bool {
         if (self as? PlumaMusicTrackPlayer)?.isWaiting == true {

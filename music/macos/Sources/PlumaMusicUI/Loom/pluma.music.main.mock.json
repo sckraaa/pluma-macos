@@ -762,11 +762,10 @@
    "height": 2000
   },
   "wide": {
-   "width": 1240,
+   "width": 880,
    "height": 820,
    "state": {
-    "wide": true,
-    "buttons": 78
+    "wide": true
    }
   },
   "loading": {
@@ -1057,11 +1056,10 @@
    }
   },
   "wideLibrary": {
-   "width": 1240,
+   "width": 880,
    "height": 820,
    "state": {
     "wide": true,
-    "buttons": 78,
     "tab": 1
    }
   },

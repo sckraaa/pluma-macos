@@ -10,10 +10,12 @@ import TelegramCore
 import TelegramTheme
 import TelegramUtils
 
-/// What lies over the columns of the app's window: the section, and its full player over everything. It is under the app's
-/// modals, which come into the window later.
+/// What lies over a part of the app's window: the section over the column of the chats, and its full player over
+/// everything. It is under the app's modals, which come into the window later.
 class PlumaMusicOverlay: View {
     private(set) weak var context: (any AccountContextProtocol)?
+    private var isInstalled = false
+    private var hostObserver: NSObjectProtocol?
 
     required init(frame: NSRect) {
         super.init(frame: frame)
@@ -24,28 +26,21 @@ class PlumaMusicOverlay: View {
         fatalError("init(coder:) has not been implemented")
     }
 
-    /// The view that holds the columns, and the columns themselves.
-    private static func columns(in window: NSWindow) -> (host: NSView, split: NSView)? {
-        var level = window.contentView.map { [$0] } ?? []
-        for _ in 0 ..< 6 {
-            for view in level {
-                if view is LoomSplitView, let host = view.superview {
-                    return (host, view)
-                }
-            }
-            level = level.flatMap(\.subviews)
-        }
-        return nil
-    }
-
-    func install(context: any AccountContextProtocol, above other: NSView? = nil, animated: Bool) -> Bool {
-        guard let (host, split) = PlumaMusicOverlay.columns(in: context.window) else {
-            return false
-        }
+    func install(context: any AccountContextProtocol, in host: NSView, above other: NSView? = nil, animated: Bool) {
         self.context = context
+        isInstalled = true
         frame = host.bounds
-        autoresizingMask = [.width, .height]
-        host.addSubview(self, positioned: .above, relativeTo: other ?? split)
+        // The app's views place their parts themselves and leave this one as it is.
+        removeHostObserver()
+        host.postsFrameChangedNotifications = true
+        hostObserver = NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: host, queue: nil, using: { [weak self] _ in
+            if let self, let host = self.superview, self.frame != host.bounds {
+                self.frame = host.bounds
+                self.needsLayout = true
+            }
+        })
+        layer?.removeAllAnimations()
+        host.addSubview(self, positioned: .above, relativeTo: other)
         if animated {
             layer?.animateAlpha(from: 0, to: 1, duration: 0.2)
         }
@@ -55,20 +50,47 @@ class PlumaMusicOverlay: View {
             }
             return self.escape() ? .invoked : .rejected
         }, with: self, for: .Escape, priority: .high)
-        return true
+        // The chat under it does not get what is typed.
+        context.window.set(responder: { [weak self] in self }, with: self, priority: .high)
+        if context.window.firstResponder is NSText {
+            _ = context.window.makeFirstResponder(self)
+        }
+    }
+
+    deinit {
+        removeHostObserver()
+    }
+
+    private func removeHostObserver() {
+        if let hostObserver {
+            NotificationCenter.default.removeObserver(hostObserver)
+        }
+        hostObserver = nil
     }
 
     func remove(animated: Bool) {
+        isInstalled = false
+        removeHostObserver()
         context?.window.removeAllHandlers(for: self)
+        context?.window.removeObserver(for: self)
         // What is under it is the app's again at once; the picture fades.
-        _ = window?.makeFirstResponder(nil)
+        if window?.firstResponder === self {
+            _ = window?.makeFirstResponder(nil)
+        }
         if animated, let layer {
             layer.animateAlpha(from: 1, to: 0, duration: 0.18, removeOnCompletion: false, completion: { [weak self] _ in
-                self?.removeFromSuperview()
+                // It may be back by now.
+                if let self, !self.isInstalled {
+                    self.removeFromSuperview()
+                }
             })
         } else {
             removeFromSuperview()
         }
+    }
+
+    override var acceptsFirstResponder: Bool {
+        return true
     }
 
     /// Escape goes one step back; false when there is nothing to go back from.
@@ -93,20 +115,13 @@ class PlumaMusicOverlay: View {
         controller.hostObject("plumaMusicScreen", make: PlumaMusicScreens.Holder.init).screen = screen
         return controller
     }
-
-    /// Room for the window's buttons at the left of a header.
-    var buttonsInset: CGFloat {
-        guard let window = context?.window, !window.isFullScreen else {
-            return 0
-        }
-        return 78
-    }
 }
 
-/// The section over the whole window, as wide as it is (the owner's requirement of 2026-12-22): the home screen, the
-/// search and the library, the pages over them, and the player's bar along the bottom. "Back" of the first of them, or a
-/// chat that opens, goes back to the chats. A window of one column shows the section in it (PlumaMusicController).
-/// A page opened from a chat (a card's "Open") has the whole window too, with nothing under it but that chat.
+/// The section in the column of the chats, in a window of two columns (the owner's requirement of 2026-12-22): the home
+/// screen, the library, the search and the pages over them, with the player floating at the bottom. What is shown is
+/// chosen in the column of the section's tab (pluma.music.sidebar), which stands where the list of the chats does. The chat
+/// that was open stays under it. A window of one column shows the section in it (PlumaMusicController).
+/// A page opened from a chat (a card's "Open") is shown the same way, with "back" to that chat.
 final class PlumaMusicWindow: PlumaMusicOverlay {
     private struct Entry {
         let page: PlumaMusicPage?
@@ -114,94 +129,129 @@ final class PlumaMusicWindow: PlumaMusicOverlay {
         let controller: LoomScreenController
     }
 
+    static let homeSection = "home"
+    static let librarySection = "library"
+
     private var stack: [Entry] = []
     private var bar: LoomScreenController?
     private var barDisposable: Disposable?
     private var isBarShown = false
     private let pages = View()
-    private var closed: (() -> Void)?
     /// Opened with a page from the chats, not by the tab.
-    private(set) var isOverChats = false
+    private let isOverChats: Bool
+    /// What is chosen in the column: a section or a playlist; empty while something is searched for.
+    private(set) var section = ""
+    var sectionChanged: ((String) -> Void)?
+    /// A query was chosen or cleared here, not in the column's field.
+    var queryChanged: ((String) -> Void)?
 
-    private static let barHeight: CGFloat = 72
+    private static let barHeight: CGFloat = 62
+    private static let barMargin: CGFloat = 14
 
-    static func open(context: any AccountContextProtocol, closed: @escaping () -> Void) -> PlumaMusicWindow? {
-        let music = PlumaMusicContext.get(context)
-        if let current = music.window {
-            if !current.isOverChats {
-                return current
-            }
-            current.closeOverChats(animated: false)
-        }
-        let view = PlumaMusicWindow(frame: .zero)
-        view.closed = closed
-        guard view.install(context: context, animated: true) else {
-            return nil
-        }
-        music.window = view
-        view.setUp(context: context, music: music, page: nil)
+    private init(isOverChats: Bool) {
+        self.isOverChats = isOverChats
+        super.init(frame: .zero)
+    }
+
+    required init(frame: NSRect) {
+        isOverChats = false
+        super.init(frame: frame)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    /// The section of the tab: it is kept while another tab is chosen, and `attach` shows it as it was left.
+    static func make(context: any AccountContextProtocol) -> PlumaMusicWindow {
+        let view = PlumaMusicWindow(isOverChats: false)
+        view.setUp(context: context, page: nil)
         return view
     }
 
-    /// False when the app's window has no columns to lie over.
-    static func openOverChats(_ page: PlumaMusicPage, context: any AccountContextProtocol) -> Bool {
-        let music = PlumaMusicContext.get(context)
-        let view = PlumaMusicWindow(frame: .zero)
-        view.isOverChats = true
-        view.closed = { [weak view] in view?.closeOverChats(animated: true) }
-        guard view.install(context: context, animated: true) else {
-            return false
-        }
-        music.window = view
-        view.setUp(context: context, music: music, page: page)
-        return true
+    static func openOverChats(_ page: PlumaMusicPage, context: any AccountContextProtocol) {
+        let view = PlumaMusicWindow(isOverChats: true)
+        view.setUp(context: context, page: page)
+        view.attach(context: context, animated: true)
     }
 
-    func closeOverChats(animated: Bool) {
-        guard isOverChats, let context else {
+    func attach(context: any AccountContextProtocol, animated: Bool) {
+        let music = PlumaMusicContext.get(context)
+        if let current = music.window, current !== self {
+            current.closeOverChats(animated: false)
+        }
+        music.window = self
+        install(context: context, in: context.bindings.rootNavigation().view, animated: animated)
+        _ = bar?.handle("returned", [])
+        needsLayout = true
+        if !isOverChats {
+            music.home.refreshIfNeeded()
+        }
+    }
+
+    func detach(animated: Bool) {
+        guard let context else {
             return
         }
-        PlumaMusicContext.get(context).window = nil
+        let music = PlumaMusicContext.get(context)
+        if music.window === self {
+            music.window = nil
+        }
         remove(animated: animated)
     }
 
-    private func setUp(context: any AccountContextProtocol, music: PlumaMusicContext, page: PlumaMusicPage?) {
-        backgroundColor = theme.colors.background
+    func closeOverChats(animated: Bool) {
+        if isOverChats {
+            detach(animated: animated)
+        }
+    }
+
+    private func setUp(context: any AccountContextProtocol, page: PlumaMusicPage?) {
+        backgroundColor = theme.colors.listBackground
         addSubview(pages)
         if let page {
-            open(page)
+            show(page, context: context, isSection: false)
         } else {
             let root = PlumaMusicScreen(context: context)
-            root.back = { [weak self] in self?.goBack() }
-            if let controller = PlumaMusicOverlay.screen("pluma.music.main", screen: root, context: context, state: headerState) {
+            root.queryChosen = { [weak self] in self?.queryChanged?($0) }
+            if let controller = PlumaMusicOverlay.screen("pluma.music.main", screen: root, context: context, state: state) {
                 show(Entry(page: nil, screen: root, controller: controller), animated: false)
             }
+            section = PlumaMusicWindow.homeSection
         }
         let barScreen = PlumaMusicScreen(context: context)
         if let bar = PlumaMusicOverlay.screen("pluma.music.bar", screen: barScreen, context: context, state: [:]) {
             self.bar = bar
-            bar.loadViewIfNeeded(NSMakeRect(0, 0, bounds.width, PlumaMusicWindow.barHeight))
+            bar.loadViewIfNeeded(NSMakeRect(0, 0, 600, PlumaMusicWindow.barHeight))
+            bar.view.isHidden = true
             addSubview(bar.view)
         }
-        barDisposable = (music.player.changes |> deliverOnMainQueue).start(next: { [weak self, weak music] in
-            let isShown = music?.player.controller.map { $0.state.status != .stopped } ?? false
-            if let self, self.isBarShown != isShown {
+        barDisposable = (PlumaMusicContext.get(context).player.changes |> deliverOnMainQueue).start(next: { [weak self, weak context] in
+            guard let self, let context else {
+                return
+            }
+            let isShown = PlumaMusicContext.get(context).player.controller.map { $0.state.status != .stopped } ?? false
+            if self.isBarShown != isShown {
                 self.isBarShown = isShown
-                self.layoutParts(animated: true)
+                self.layoutParts(animated: self.window != nil)
+                for entry in self.stack {
+                    _ = entry.controller.handle("insets", [.double(Double(self.bottomInset))])
+                }
             }
         })
-        if page == nil {
-            music.home.refreshIfNeeded()
-        }
-        layoutParts(animated: false)
     }
 
     deinit {
         barDisposable?.dispose()
     }
 
-    private var headerState: [String: Value] {
-        return ["wide": .bool(true), "buttons": .double(Double(buttonsInset)), "radius": .int(0), "bottomInset": .int(0)]
+    /// Room for the floating bar at the end of the pages.
+    private var bottomInset: CGFloat {
+        return isBarShown ? PlumaMusicWindow.barHeight + PlumaMusicWindow.barMargin : 0
+    }
+
+    private var state: [String: Value] {
+        return ["wide": .bool(true), "radius": .int(0), "bottomInset": .double(Double(bottomInset))]
     }
 
     override func layout() {
@@ -210,25 +260,47 @@ final class PlumaMusicWindow: PlumaMusicOverlay {
     }
 
     private func layoutParts(animated: Bool) {
-        let height = PlumaMusicWindow.barHeight
-        let pagesFrame = NSMakeRect(0, 0, bounds.width, bounds.height - (isBarShown ? height : 0))
-        let barFrame = NSMakeRect(0, isBarShown ? bounds.height - height : bounds.height, bounds.width, height)
-        pages.frame = pagesFrame
-        if let view = stack.last?.controller.view, view.frame != pages.bounds {
-            view.frame = pages.bounds
+        // The app's column of the chats lies under the other one too; what is seen of it is its slot.
+        let navigation = context?.bindings.rootNavigation()
+        let leading = navigation?.slotLeadingInset ?? 0
+        let width = max(0, bounds.width - leading - (navigation?.slotTrailingInset ?? 0))
+        pages.frame = NSMakeRect(leading, 0, width, bounds.height)
+        if let controller = stack.last?.controller, controller.view.frame != pages.bounds {
+            controller.view.frame = pages.bounds
         }
-        if let bar {
-            if animated {
-                bar.view.animator().frame = barFrame
-            } else {
-                bar.view.frame = barFrame
-            }
+        guard let bar else {
+            return
+        }
+        // Where the window's buttons are over this column, a header begins after them.
+        let buttons = Double(navigation?.navigationBarLeftPosition ?? 0)
+        for entry in stack where entry.controller.currentState["buttons"]?.asDouble != buttons {
+            _ = entry.controller.handle("setButtons", [.double(buttons)])
+        }
+        let margin = PlumaMusicWindow.barMargin
+        let height = PlumaMusicWindow.barHeight
+        let barWidth = max(0, width - margin * 2)
+        let shown = NSMakeRect(leading + margin, bounds.height - height - margin, barWidth, height)
+        let hidden = shown.offsetBy(dx: 0, dy: height + margin)
+        if animated {
+            bar.view.frame = isBarShown ? hidden : shown
+            bar.view.isHidden = false
+            NSAnimationContext.runAnimationGroup({ animation in
+                animation.duration = 0.25
+                bar.view.animator().frame = isBarShown ? shown : hidden
+            }, completionHandler: { [weak self] in
+                if let self {
+                    self.bar?.view.isHidden = !self.isBarShown
+                }
+            })
+        } else {
+            bar.view.frame = shown
+            bar.view.isHidden = !isBarShown
         }
     }
 
     // MARK: The pages
 
-    var shownPage: PlumaMusicPage? {
+    private var shownPage: PlumaMusicPage? {
         return stack.last?.page
     }
 
@@ -240,15 +312,49 @@ final class PlumaMusicWindow: PlumaMusicOverlay {
             stack.last?.controller.scrollup(force: true)
             return
         }
+        show(page, context: context, isSection: false)
+    }
+
+    /// What was chosen in the column takes the place of all that is open.
+    func open(section key: String, page: PlumaMusicPage?) {
+        guard let context else {
+            return
+        }
+        if section == key, stack.count == (page == nil ? 1 : 2) {
+            scrollup()
+            return
+        }
+        clearSearch()
+        openRoot()
+        if let page {
+            show(page, context: context, isSection: true)
+        } else {
+            _ = stack.first?.controller.handle("showTab", [.int(key == PlumaMusicWindow.librarySection ? 1 : 0)])
+        }
+        setSection(key)
+    }
+
+    private func setSection(_ value: String) {
+        if section != value {
+            section = value
+            sectionChanged?(value)
+        }
+    }
+
+    private func show(_ page: PlumaMusicPage, context: any AccountContextProtocol, isSection: Bool) {
         let screen = PlumaMusicScreen(context: context, page: page)
         screen.back = { [weak self] in self?.goBack() }
-        if let controller = PlumaMusicOverlay.screen(PlumaMusicScreens.pageId, screen: screen, context: context, state: headerState) {
+        var state = self.state
+        state["back"] = .bool(!isSection)
+        if isSection, page == .libraryTracks {
+            state["name"] = .string(PlumaMusicTexts.text("FavoriteTracks"))
+        }
+        if let controller = PlumaMusicOverlay.screen(PlumaMusicScreens.pageId, screen: screen, context: context, state: state) {
             show(Entry(page: page, screen: screen, controller: controller), animated: !stack.isEmpty)
         }
     }
 
-    /// Back to the home screen, with the tabs and the search.
-    func openRoot() {
+    private func openRoot() {
         while stack.count > 1 {
             pop(animated: stack.count == 2)
         }
@@ -272,6 +378,7 @@ final class PlumaMusicWindow: PlumaMusicOverlay {
         previous?.controller.view.removeFromSuperview()
         previous?.controller.viewDidDisappear(animated)
         entry.controller.viewDidAppear(animated)
+        needsLayout = true
         if animated {
             entry.controller.view.layer?.animateAlpha(from: 0, to: 1, duration: 0.15)
         }
@@ -296,26 +403,52 @@ final class PlumaMusicWindow: PlumaMusicOverlay {
     private func goBack() {
         if stack.count > 1 {
             pop(animated: true)
+            // The page chosen in the column is closed: a playlist that was deleted.
+            if stack.count == 1, !section.isEmpty, section != PlumaMusicWindow.librarySection {
+                _ = stack.first?.controller.handle("showTab", [.int(0)])
+                setSection(PlumaMusicWindow.homeSection)
+            }
         } else {
-            closed?()
+            closeOverChats(animated: true)
         }
     }
 
     override func escape() -> Bool {
-        if stack.count == 1, let home = stack.first?.controller {
+        if stack.count == 1, let home = stack.first?.controller, !isOverChats {
             let state = home.currentState
             if state["searchFocused"]?.isTruthy == true || !(state["query"]?.text ?? "").isEmpty {
-                _ = home.handle("cancelSearch")
+                clearSearch()
+                queryChanged?("")
+                setSection(state["tab"]?.asInt == 1 ? PlumaMusicWindow.librarySection : PlumaMusicWindow.homeSection)
                 return true
             }
+            return false
         }
         goBack()
         return true
     }
 
-    func focusSearch(_ text: String?) {
-        openRoot()
-        _ = stack.first?.controller.handle("focusSearch", [text.map { .string($0) } ?? .null])
+    // MARK: The search
+
+    /// What the field of the column has, and whether it is being typed in.
+    func search(_ text: String, isFocused: Bool) {
+        guard let home = stack.first?.controller else {
+            return
+        }
+        let isSearching = isFocused || !text.isEmpty
+        if isFocused {
+            openRoot()
+        }
+        _ = home.handle("setSearch", [.string(text), .bool(isFocused)])
+        if isSearching {
+            setSection("")
+        } else if section.isEmpty, stack.count == 1 {
+            setSection(home.currentState["tab"]?.asInt == 1 ? PlumaMusicWindow.librarySection : PlumaMusicWindow.homeSection)
+        }
+    }
+
+    private func clearSearch() {
+        _ = stack.first?.controller.handle("cancelSearch")
     }
 
     func scrollup() {
@@ -324,7 +457,7 @@ final class PlumaMusicWindow: PlumaMusicOverlay {
 
     override func updateLocalizationAndTheme(theme: PresentationTheme) {
         super.updateLocalizationAndTheme(theme: theme)
-        backgroundColor = theme.colors.background
+        backgroundColor = theme.colors.listBackground
         // The app tells its own controllers; these are the section's to tell.
         for entry in stack {
             entry.controller.updateLocalizationAndTheme(theme: theme)
@@ -350,12 +483,35 @@ final class PlumaMusicPlayerWindow: PlumaMusicOverlay {
         guard let controller = music.player.controller, controller.state.status != .stopped else {
             return
         }
-        let view = PlumaMusicPlayerWindow(frame: .zero)
-        guard view.install(context: context, above: music.window, animated: true) else {
+        guard let (host, columns) = columns(in: context.window) else {
             return
         }
+        let view = PlumaMusicPlayerWindow(frame: .zero)
+        view.install(context: context, in: host, above: columns, animated: true)
         music.playerWindow = view
         view.setUp(context: context, music: music, pane: pane)
+    }
+
+    /// The view that holds the columns, and the columns themselves.
+    private static func columns(in window: NSWindow) -> (host: NSView, split: NSView)? {
+        var level = window.contentView.map { [$0] } ?? []
+        for _ in 0 ..< 6 {
+            for view in level {
+                if view is LoomSplitView, let host = view.superview {
+                    return (host, view)
+                }
+            }
+            level = level.flatMap(\.subviews)
+        }
+        return nil
+    }
+
+    /// Room for the window's buttons at the left of a header.
+    private var buttonsInset: CGFloat {
+        guard let window = context?.window, !window.isFullScreen else {
+            return 0
+        }
+        return 90
     }
 
     private func setUp(context: any AccountContextProtocol, music: PlumaMusicContext, pane: String) {

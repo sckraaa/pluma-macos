@@ -1,0 +1,76 @@
+{
+ "width": 300,
+ "height": 700,
+ "libraries": {
+  "plumaMusic.playlists": {
+   "value": {
+    "state": "ready",
+    "items": [
+     {
+      "key": "playlist:1",
+      "title": "Утро",
+      "subtitle": "Треки: 18",
+      "cover": ""
+     },
+     {
+      "key": "playlist:2",
+      "title": "В дорогу",
+      "subtitle": "Треки: 42",
+      "cover": ""
+     },
+     {
+      "key": "playlist:3",
+      "title": "Работа и всё, что за ней",
+      "subtitle": "Треки: 31",
+      "cover": ""
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  "plumaMusic.playback": {
+   "value": {
+    "track": "",
+    "phase": ""
+   }
+  },
+  "plumaMusic.menu": {
+   "value": [
+    {
+     "id": "play",
+     "title": "Pluma.Music.Listen"
+    }
+   ]
+  }
+ },
+ "scenarios": {
+  "default": {},
+  "chosen": {
+   "state": {
+    "section": "playlist:2"
+   }
+  },
+  "empty": {
+   "libraries": {
+    "plumaMusic.playlists": {
+     "value": {
+      "state": "ready",
+      "items": [],
+      "hasMore": false
+     }
+    }
+   }
+  },
+  "failed": {
+   "libraries": {
+    "plumaMusic.playlists": {
+     "value": {
+      "state": "failed",
+      "items": [],
+      "hasMore": false
+     }
+    }
+   }
+  }
+ }
+}

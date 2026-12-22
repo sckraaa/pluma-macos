@@ -10,58 +10,55 @@ state size = ["width": 1000, "height": 72]
 state player = ["on": false, "key": "", "id": "", "title": "", "subtitle": "", "cover": "", "small": "", "saved": false, "phase": "", "shuffle": false, "repeat": "none", "alike": false, "steps": false, "clip": false, "preparingClip": false, "volume": 0, "editable": false] from plumaMusic.player()
 state clock = ["value": 0, "run": nil, "time": "0:00", "left": ""] from plumaMusic.clock()
 
-on itemMenu(key, list) {
-    let items = plumaMusic.menu(key, list)
-    if count(items) > 0 { ui.menu("picked", items) }
+// How many times the bar came back into a window: the line that ran by itself stopped with it and starts anew.
+state returns = 0
+
+on returned() { returns += 1 }
+
+func run() = clock.run == nil ? nil : ["duration": clock.run.duration, "begin": clock.run.begin, "offset": clock.run.offset, "speed": clock.run.speed, "seek": clock.run.seek + returns * 1000000]
+
+on itemMenu() { ui.menu("picked", plumaMusic.menu(player.key, "bar")) }
+on picked(action) {
+    if action == "close" { plumaMusic.control("close") } else { plumaMusic.pick(action, player.key, "") }
 }
-on picked(action) { plumaMusic.pick(action, player.key, "") }
 
 component BarIcon(icon, id, label, side = 18, color = "text", enabled = true) {
     ZStack { MusicIcon(name: icon, side: side, color: color) }.frame(width: 32, height: 32).cornerRadius(8).hoverColor("text@0.06").pressScale(1.06)
         .opacity(enabled ? 1 : 0.35).disabled(!enabled).id(id).accessibility(label, role: "button")
 }
 
-VStack(spacing: 0) {
-    Slider(clock.value, lineWidth: 3).linear(["align": "top", "radius": 0, "live": false]).playback(clock.run)
-        .background("text@0.1").tint(.accent).fillWidth().frame(height: 8)
-        .accessibility(l10n("VoiceOver.Common.PlaybackPosition"), role: "slider", value: clock.time).id("line")
-        .onChange { plumaMusic.seek(newValue) }
-    HStack(spacing: 12) {
-        HStack(spacing: 12) {
-            ZStack {
-                MusicCover(source: player.small, side: 46, radius: 8)
-                if player.phase == "waiting" {
-                    Rect().fill("#000000@0.45").cornerRadius(8).frame(width: 46, height: 46)
-                    Spinner().color("#ffffff").frame(width: 18, height: 18)
-                }
-            }.frame(width: 46, height: 46)
-            VStack(spacing: 2, alignment: .leading) {
-                Text(player.title).font(size: 13, weight: .medium).color(.text).lineLimit(1)
-                Text(player.phase == "waiting" ? l10n("Pluma.Music.Preparing") : player.subtitle).font(size: 12).color(.secondary).lineLimit(1)
-            }
-        }.frame(maxWidth: size.width * 0.32).id("now").accessibility(player.title, role: "button", value: player.subtitle).onTap { plumaMusic.openPlayer("") }
-        if player.key != "" { ImageHeart(saved: player.saved, key: player.key, side: 17) }
-        Spacer()
-        HStack(spacing: 6) {
-            BarIcon(icon: "shuffle", id: "shuffle", label: l10n("Pluma.Music.Shuffle"), side: 17, color: player.shuffle ? "accent" : "grayIcon").onTap { plumaMusic.control("shuffle") }
-            BarIcon(icon: "previous", id: "previous", label: l10n("VoiceOver.Common.Previous"), side: 20).onTap { plumaMusic.control("previous") }
-            ZStack { MusicIcon(name: player.phase == "paused" ? "play" : "pause", side: 18, color: "accentText") }.frame(width: 40, height: 40).background(.accent).cornerRadius(20).pressScale(1.05)
-                .id("play").accessibility(l10n(player.phase == "paused" ? "VoiceOver.Common.Play" : "VoiceOver.Common.Pause"), role: "button").onTap { plumaMusic.control("play") }
-            BarIcon(icon: "next", id: "next", label: l10n("VoiceOver.Common.Next"), side: 20, enabled: player.steps).onTap { plumaMusic.control("next") }
-            BarIcon(icon: "repeat", id: "repeat", label: l10n("Pluma.Music.Repeat"), side: 17, color: player.repeat != "none" ? "accent" : "grayIcon").onTap { plumaMusic.control("repeat") }
+HStack(spacing: 14) {
+    HStack(spacing: 4) {
+        BarIcon(icon: "previous", id: "previous", label: l10n("VoiceOver.Common.Previous"), side: 21).onTap { plumaMusic.control("previous") }
+        BarIcon(icon: player.phase == "paused" ? "play" : "pause", id: "play", label: l10n(player.phase == "paused" ? "VoiceOver.Common.Play" : "VoiceOver.Common.Pause"), side: 21).onTap { plumaMusic.control("play") }
+        BarIcon(icon: "next", id: "next", label: l10n("VoiceOver.Common.Next"), side: 21, enabled: player.steps).onTap { plumaMusic.control("next") }
+    }
+    ZStack {
+        MusicCover(source: player.small, side: 42, radius: 9)
+        if player.phase == "waiting" {
+            Rect().fill("#000000@0.45").cornerRadius(9).frame(width: 42, height: 42)
+            Spinner().color("#ffffff").frame(width: 18, height: 18)
         }
-        Spacer()
-        if size.width >= 760 { Text(clock.time + " / " + clock.left).font(size: 12).monospaced("digits").color(.secondary).lineLimit(1) }
-        BarIcon(icon: "words", id: "words", label: l10n("Pluma.Music.Lyrics"), color: "grayIcon").onTap { plumaMusic.openPlayer("lyrics") }
-        BarIcon(icon: "list", id: "queue", label: l10n("Pluma.Music.UpNext"), color: "grayIcon").onTap { plumaMusic.openPlayer("queue") }
-        if player.key != "" { BarIcon(icon: "forward", id: "forward", label: l10n("Pluma.Music.SendToChat"), color: "grayIcon").onTap { plumaMusic.share(player.key) } }
-        if size.width >= 900 {
-            HStack(spacing: 6) {
-                BarIcon(icon: player.volume == 0 ? "volumeLow" : "volumeHigh", id: "mute", label: l10n("VoiceOver.Common.Volume"), color: "grayIcon").onTap { plumaMusic.control("mute") }
-                Slider(player.volume, lineWidth: 3).linear(["align": "center", "round": true, "radius": 1.5]).background("text@0.15").tint(.grayIcon).frame(width: 80, height: 16)
-                    .accessibility(l10n("VoiceOver.Common.Volume"), role: "slider").id("volume").onChange { plumaMusic.setVolume(newValue) }
-            }
+    }.frame(width: 42, height: 42).pressOpacity(0.8).id("cover").accessibility(player.title, role: "button").onTap { plumaMusic.openPlayer("") }
+    VStack(spacing: 3, alignment: .leading) {
+        HStack(spacing: 0) {
+            Text {
+                Span(player.title).font(size: 13, weight: .medium).color(.text)
+                Span(" · " + (player.phase == "waiting" ? l10n("Pluma.Music.Preparing") : player.subtitle)).font(size: 13).color(.text, opacity: 0.6)
+            }.font(size: 13).lineLimit(1)
+            Spacer()
+        }.fillWidth().id("now").accessibility(player.title, role: "button", value: player.subtitle).onTap { plumaMusic.openPlayer("") }
+        Slider(clock.value, lineWidth: 4).linear(["align": "center", "round": true, "radius": 2, "live": false]).playback(run())
+            .background("text@0.16").tint(.accent).fillWidth().frame(height: 12)
+            .accessibility(l10n("VoiceOver.Common.PlaybackPosition"), role: "slider", value: clock.time).id("line")
+            .onChange { plumaMusic.seek(newValue) }
+    }.grow()
+    HStack(spacing: 4) {
+        if player.key != "" { ImageHeart(saved: player.saved, key: player.key, color: "text", side: 19) }
+        if size.width >= 460 {
+            BarIcon(icon: "words", id: "words", label: l10n("Pluma.Music.Lyrics"), side: 19).onTap { plumaMusic.openPlayer("lyrics") }
+            BarIcon(icon: "list", id: "queue", label: l10n("Pluma.Music.UpNext"), side: 19).onTap { plumaMusic.openPlayer("queue") }
         }
-        BarIcon(icon: "close", id: "close", label: l10n("VoiceOver.Common.Close"), side: 15, color: "grayIcon").onTap { plumaMusic.control("close") }
-    }.padding(leading: 16, trailing: 14).fillWidth().grow()
-}.background(.background).fillWidth().fillHeight().geometry($size).id("bar").onMenu { if player.key != "" { emit("itemMenu", player.key, "") } }
+        if player.key != "" { BarIcon(icon: "forward", id: "forward", label: l10n("Pluma.Music.SendToChat"), side: 19).onTap { plumaMusic.share(player.key) } }
+    }
+}.padding(leading: 18, trailing: 18).fillWidth().fillHeight().background("card@0.6").cornerRadius(999).glass(radius: 999, appearance: "chrome").geometry($size).id("bar").onMenu { emit("itemMenu") }

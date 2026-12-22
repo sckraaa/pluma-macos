@@ -7,16 +7,21 @@ import TGUIKit
 import TelegramContext
 import TelegramUtils
 
-/// The tab of the section, in the place upstream gives News. In a window of two columns the section takes the whole of it
-/// (PlumaMusicWindow) and this column has only what is seen for a moment while it opens; a window of one column has the
-/// home screen, the library and the search here, and the pages over them (PlumaMusicScreens).
+/// The tab of the section, in the place upstream gives News. In a window of two columns this one has the search, the
+/// sections and the playlists, and what is chosen here is shown in the column of the chats (PlumaMusicWindow); a window of
+/// one column has the home screen, the library and the search here, and the pages over them (PlumaMusicScreens).
 public final class PlumaMusicController<Context: AccountContextProtocol>: TelegramGenericViewController<View, Context> {
     private var screen: PlumaMusicScreen?
     private var home: LoomScreenController?
-    private weak var musicWindow: PlumaMusicWindow?
+    private var sections: LoomScreenController?
+    /// Kept while another tab is chosen: the section is found as it was left.
+    private var musicWindow: PlumaMusicWindow?
     /// Whether the app's window has two columns.
     private var isWide = false
     private var isShown = false
+
+    /// The page of the settings is being closed, as another tab was chosen: the chat under it is not opened anew.
+    public var isRootReturning = false
 
     /// Goes back to the chats.
     public var leave: (() -> Void)?
@@ -48,22 +53,36 @@ public final class PlumaMusicController<Context: AccountContextProtocol>: Telegr
         readyOnce()
     }
 
+    private func load(_ id: String, screen: PlumaMusicScreen, state: [String: Value]) -> LoomScreenController? {
+        var state = state
+        state["bottomInset"] = .double(Double(containerContentInsets.bottom))
+        guard let controller = PlumaMusicOverlay.screen(id, screen: screen, context: context, state: state) else {
+            return nil
+        }
+        self.screen = screen
+        controller.loadViewIfNeeded(genericView.bounds)
+        controller.view.frame = genericView.bounds
+        controller.view.autoresizingMask = [.width, .height]
+        genericView.addSubview(controller.view)
+        return controller
+    }
+
     private func loadHome() {
-        guard home == nil, let environment = (context as? LoomUIContextProviding)?.loomUI else {
+        if home == nil {
+            home = load("pluma.music.main", screen: PlumaMusicScreen(context: context), state: ["radius": .double(Self.contentCornerRadius)])
+        }
+    }
+
+    private func loadSidebar(for window: PlumaMusicWindow) {
+        guard sections == nil else {
             return
         }
         let screen = PlumaMusicScreen(context: context)
-        let state: [String: Value] = ["radius": .double(Self.contentCornerRadius), "bottomInset": .double(Double(containerContentInsets.bottom))]
-        guard let home = LoomScreens.make(.bundled(id: "pluma.music.main", bundle: .module), environment: environment, account: context, state: state, libraries: screen.libraries(), images: screen.images) as? LoomScreenController else {
-            return
-        }
-        self.screen = screen
-        home.isEmbeddedPage = true
-        home.loadViewIfNeeded(genericView.bounds)
-        home.view.frame = genericView.bounds
-        home.view.autoresizingMask = [.width, .height]
-        genericView.addSubview(home.view)
-        self.home = home
+        screen.sectionChosen = { [weak window] key, page in window?.open(section: key, page: page) }
+        screen.queryTyped = { [weak window] text, isFocused in window?.search(text, isFocused: isFocused) }
+        sections = load("pluma.music.sidebar", screen: screen, state: ["section": .string(window.section)])
+        window.sectionChanged = { [weak self] in _ = self?.sections?.handle("setSection", [.string($0)]) }
+        window.queryChanged = { [weak self] in _ = self?.sections?.handle("setQuery", [.string($0)]) }
     }
 
     /// The window has got two columns, or one is left of them.
@@ -79,27 +98,26 @@ public final class PlumaMusicController<Context: AccountContextProtocol>: Telegr
 
     private func showParts() {
         if isWide {
-            musicWindow = PlumaMusicWindow.open(context: context, closed: { [weak self] in
-                self?.leave?()
-            })
-        }
-        if isWide, musicWindow != nil {
             home?.view.removeFromSuperview()
             home = nil
-            screen = nil
+            let window = musicWindow ?? PlumaMusicWindow.make(context: context)
+            musicWindow = window
+            loadSidebar(for: window)
+            window.attach(context: context, animated: true)
         } else {
-            closeWindow(animated: false)
+            musicWindow?.detach(animated: false)
+            musicWindow = nil
+            sections?.view.removeFromSuperview()
+            sections = nil
             loadHome()
             screen?.music.home.refreshIfNeeded()
         }
     }
 
-    private func closeWindow(animated: Bool) {
-        if let musicWindow {
-            PlumaMusicContext.get(context).window = nil
-            musicWindow.remove(animated: animated)
-        }
-        musicWindow = nil
+    /// The other column begins where this one ends.
+    public override func viewDidResized(_ size: NSSize) {
+        super.viewDidResized(size)
+        musicWindow?.needsLayout = true
     }
 
     /// Something opens in the column of the chats: a chat, a profile. The section and its full
@@ -107,7 +125,7 @@ public final class PlumaMusicController<Context: AccountContextProtocol>: Telegr
     public func rootWillChange() {
         PlumaMusicPlayerWindow.closeCurrent(context: context)
         PlumaMusicContext.get(context).window?.closeOverChats(animated: true)
-        if musicWindow != nil {
+        if isShown, isWide, !isRootReturning {
             leave?()
         }
     }
@@ -115,7 +133,7 @@ public final class PlumaMusicController<Context: AccountContextProtocol>: Telegr
     public override func updateContainerContentInsets(_ insets: NSEdgeInsets, transition: ContainedViewLayoutTransition) {
         super.updateContainerContentInsets(insets, transition: transition)
         if isLoaded() {
-            _ = home?.handle("insets", [.double(Double(insets.bottom))])
+            _ = (home ?? sections)?.handle("insets", [.double(Double(insets.bottom))])
         }
     }
 
@@ -130,8 +148,12 @@ public final class PlumaMusicController<Context: AccountContextProtocol>: Telegr
         return .rejected
     }
 
-    public override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
+    /// The tab's bar says only this much when the window gets or loses a column, and when a chat closes in one column.
+    public override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        guard !isShown else {
+            return
+        }
         isShown = true
         showParts()
         context.window.set(handler: { [weak self] _ in
@@ -142,16 +164,12 @@ public final class PlumaMusicController<Context: AccountContextProtocol>: Telegr
     public override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         isShown = false
-        closeWindow(animated: true)
+        musicWindow?.detach(animated: animated)
         context.window.removeAllHandlers(for: self)
     }
 
     public override func focusSearch(animated: Bool, text: String? = nil) {
-        if let musicWindow {
-            musicWindow.focusSearch(text)
-        } else {
-            _ = home?.handle("focusSearch", [text.map { .string($0) } ?? .null])
-        }
+        _ = (home ?? sections)?.handle("focusSearch", [text.map { .string($0) } ?? .null])
     }
 
     public override func scrollup(force: Bool = false) {

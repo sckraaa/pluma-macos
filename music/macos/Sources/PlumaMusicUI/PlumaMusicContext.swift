@@ -19,7 +19,7 @@ final class PlumaMusicContext {
     let recentSearches: PlumaMusicRecentStore
     /// The music kept on this Mac.
     let offline: PlumaMusicOfflineStore
-    /// The section over the whole window, while it is open (PlumaMusicWindow).
+    /// The section in the column of the chats, while it is there (PlumaMusicWindow).
     weak var window: PlumaMusicWindow?
     weak var playerWindow: PlumaMusicPlayerWindow?
     /// The section is on for this account; known a moment after the start.
@@ -146,6 +146,12 @@ enum PlumaMusicTexts {
             "mix_genre_metal": "MixGenreMetal", "mix_genre_pop": "MixGenrePop", "mix_genre_reggae": "MixGenreReggae",
             "mix_genre_rock": "MixGenreRock", "mix_genre_soul": "MixGenreSoul"
         ]
+        return keys[kind].map { text("Home." + $0) }
+    }
+
+    /// What a mix is made of, for those that have a line of their own.
+    static func about(mix kind: String) -> String? {
+        let keys = ["mix_deeper": "MixDeeperText", "mix_recall": "MixRecallText", "mix_new": "MixNewText"]
         return keys[kind].map { text("Home." + $0) }
     }
 }

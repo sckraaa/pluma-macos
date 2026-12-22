@@ -318,6 +318,21 @@ SHARE_EDITS = (
     (SHARE_DOCUMENT,
      "    }.fillWidth().grow().id(\"listScroll\")\n",
      "    }.fillWidth().grow().id(\"listScroll\")\n\n    if moment.shown { PlumaMomentBar() }\n", 1),
+    # The field says that it searches, as the app's field of one chat does.
+    (SHARE_DOCUMENT,
+     "                    TokenField(l10n(placeholderKey), text: $tokenText, tokens: tokenItems(), failed: failedTokenIds)\n"
+     "                        .id(\"tokenField\")\n"
+     "                        .fillWidth()\n"
+     "                        .onChange { emit(\"tokenTextChanged\", newValue) }\n"
+     "                        .onRemove { emit(\"removeToken\", id) }\n",
+     "                    HStack(spacing: 0, alignment: .top) {\n"
+     "                        Svg(\"\"\"<svg viewBox=\"0 0 24 24\"><circle cx=\"10.500\" cy=\"10.500\" r=\"6.500\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.900\"/><path d=\"m15.500 15.500 5 5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.900\" stroke-linecap=\"round\"/></svg>\"\"\").color(.grayIcon).frame(width: 16, height: 16).margin(leading: 9, top: 7).accessibility(\"\", role: \"none\").id(\"searchIcon\")\n"
+     "                        TokenField(l10n(placeholderKey), text: $tokenText, tokens: tokenItems(), failed: failedTokenIds)\n"
+     "                            .id(\"tokenField\")\n"
+     "                            .grow()\n"
+     "                            .onChange { emit(\"tokenTextChanged\", newValue) }\n"
+     "                            .onRemove { emit(\"removeToken\", id) }\n"
+     "                    }.background(.surface).cornerRadius(10).fillWidth()\n", 1),
 )
 
 # What a person listens to (task 154): the line under the name in the title of a
@@ -527,6 +542,7 @@ STORAGE_EDITS = (
 # name opens the section's player (tasks 149 and 152).
 BAR = "packages/AudioPlayerUI/Sources/AudioPlayerUI/InlineAudioPlayerView.swift"
 BAR_DOCUMENT = "packages/AudioPlayerUI/Sources/AudioPlayerUI/Loom/audio.playerbar.loom"
+BAR_TEST = "packages/AudioPlayerUI/Sources/AudioPlayerUI/Loom/audio.playerbar.test.loom"
 FORWARD_EDITS = (
     (BAR,
      "        loomImages.replace([\"previous\": previousIcon, \"next\": nextIcon, \"close\": closeIcon, \"mode\": mode.image, \"volume\": volumeIcon, \"rate\": rateIcon])\n",
@@ -560,10 +576,97 @@ FORWARD_EDITS = (
      "    }\n"
      "\n"
      "    private func performLoomControl(_ control: String) {\n", 1),
+    # A track of the section: its cover before the name, the line in the colour of the app, no button of the speed.
+    (BAR,
+     "        controls.append(loomIcon(\"rate\", image: rateIcon, x: 0, label: L.voiceOver.commonPlaybackSpeed, menu: true))\n",
+     "        let hasOneSpeed = controller.plumaHasOneSpeed // pluma\n"
+     "        if !hasOneSpeed {\n"
+     "            controls.append(loomIcon(\"rate\", image: rateIcon, x: 0, label: L.voiceOver.commonPlaybackSpeed, menu: true))\n"
+     "        }\n", 1),
+    (BAR,
+     "            \"rate\": .double(rateIcon.backingSize.width),\n",
+     "            \"rate\": .double(hasOneSpeed ? 0 : rateIcon.backingSize.width), // pluma\n"
+     "            \"track\": .bool(hasOneSpeed),\n"
+     "            \"cover\": .string(loomImages.plumaCoverName((controller as? PlumaMusicTrackPlayer)?.currentTrack?.cover, context: controller.context)),\n", 1),
+    (BAR,
+     "    private var images: [String: CGImage] = [:]\n",
+     "    private var images: [String: CGImage] = [:]\n"
+     "    // pluma: the cover of the section's track that plays.\n"
+     "    private static let plumaCoverPrefix = \"playercover:\"\n"
+     "    private let plumaCovers = LoomImagePipeline()\n"
+     "    private var plumaCover: (name: String, image: TelegramMediaImage, postbox: Postbox)?\n"
+     "\n"
+     "    init() {\n"
+     "        LoomMessageImages.register(plumaCovers, prefix: Self.plumaCoverPrefix) { [weak self] name, scale in\n"
+     "            guard let cover = self?.plumaCover, cover.name == name else {\n"
+     "                return .single(nil)\n"
+     "            }\n"
+     "            return .single(LoomMessageImages.photo(postbox: cover.postbox, reference: .standalone(media: cover.image), scale: scale))\n"
+     "        }\n"
+     "    }\n"
+     "\n"
+     "    func plumaCoverName(_ image: TelegramMediaImage?, context: any AccountContextProtocol) -> String {\n"
+     "        guard let image = image.flatMap({ plumaMusicCover($0, pixels: 80) }) else {\n"
+     "            return \"\"\n"
+     "        }\n"
+     "        let name = Self.plumaCoverPrefix + String(image.imageId.id)\n"
+     "        plumaCover = (name, image, context.account.postbox)\n"
+     "        return name\n"
+     "    }\n", 1),
+    (BAR,
+     "    func handles(_ name: String) -> Bool { name.hasPrefix(\"playerbar:\") }\n",
+     "    func handles(_ name: String) -> Bool { name.hasPrefix(\"playerbar:\") || plumaCovers.handles(name) } // pluma\n", 1),
+    (BAR,
+     "        update(name.split(separator: \":\").last.flatMap { images[String($0)] }, false)\n",
+     "        if plumaCovers.handles(name) { // pluma\n"
+     "            return plumaCovers.loadImage(name, size: size, scale: scale, update: update)\n"
+     "        }\n"
+     "        update(name.split(separator: \":\").last.flatMap { images[String($0)] }, false)\n", 1),
     (BAR_DOCUMENT,
-     "    let textWidth = max(0, w - (124 + bar.previous + bar.next + bar.dismiss + bar.rate + 10 + bar.volume + bar.mode))\n",
+     "    let textX = 74 + bar.previous + bar.next\n    let textWidth = max(0, w - (124 + bar.previous + bar.next + bar.dismiss + bar.rate + 10 + bar.volume + bar.mode))\n",
+     "    let track = bar.track == true\n"
+     "    let coverWidth = track ? 38 : 0\n"
+     "    let textX = 74 + bar.previous + bar.next + coverWidth\n"
      "    let forward = bar.forward ?? 0\n"
-     "    let textWidth = max(0, w - (124 + bar.previous + bar.next + bar.dismiss + bar.rate + 10 + bar.volume + bar.mode + (forward > 0 ? forward + 10 : 0)))\n", 1),
+     "    let textWidth = max(0, w - (124 + bar.previous + bar.next + coverWidth + bar.dismiss + bar.rate + 10 + bar.volume + bar.mode + (forward > 0 ? forward + 10 : 0)))\n", 1),
+    (BAR_TEST,
+     "test \"voice or video source can omit playlist and disable unavailable skip controls\" {\n",
+     "test \"a track of the Music section has its cover and one speed\" {\n"
+     "    handle(\"size\", args: [[\"width\": 600, \"height\": 40, \"lineY\": 38, \"lineHeight\": 2, \"thickness\": 2, \"expansion\": 0]])\n"
+     "    handle(\"chrome\", args: [[\n"
+     "        \"title\": \"Night Train\", \"artist\": \"The North Line\", \"artistColor\": \"#3d3d3d\", \"canOpen\": true, \"track\": true, \"cover\": \"\",\n"
+     "        \"previous\": 16, \"next\": 16, \"dismiss\": 16, \"rate\": 0, \"volume\": 18, \"mode\": 18, \"forward\": 18, \"playLabel\": \"Pause\",\n"
+     "        \"controls\": [\n"
+     "            [\"id\": \"forward\", \"image\": \"\", \"w\": 18, \"h\": 18, \"label\": \"Send\", \"value\": \"\", \"enabled\": true, \"hover\": false, \"menu\": false],\n"
+     "            [\"id\": \"volume\", \"image\": \"\", \"w\": 18, \"h\": 18, \"label\": \"Volume\", \"value\": \"\", \"enabled\": true, \"hover\": true, \"menu\": false],\n"
+     "        ],\n"
+     "    ]])\n"
+     "    expect(element(\"cover\").exists && !element(\"rate\").exists)\n"
+     "    expect(element(\"cover\").frame.x + element(\"cover\").frame.width <= element(\"track\").frame.x)\n"
+     "    tap(\"cover\")\n"
+     "    expectEvent(\"message\")\n"
+     "}\n"
+     "\n"
+     "test \"voice or video source can omit playlist and disable unavailable skip controls\" {\n", 1),
+    (BAR_DOCUMENT,
+     "    let rateX = volumeX - 10 - bar.rate\n",
+     "    let rateX = track ? volumeX : volumeX - 10 - bar.rate\n", 1),
+    (BAR_DOCUMENT,
+     "        if textWidth > 0 {\n            if artistFade.text",
+     "        if track {\n"
+     "            ZStack {\n"
+     "                Rect().fill(\"text@0.08\").cornerRadius(6).frame(width: 30, height: 30)\n"
+     "                if bar.cover != \"\" {\n"
+     "                    Image(bar.cover).contentMode(\"fill\").frame(width: 30, height: 30).cornerRadius(6)\n"
+     "                } else {\n"
+     "                    Svg(\"\"\"<svg viewBox=\"0 0 24 24\"><path d=\"M9.200 18.100V6.700c0-.8.5-1.400 1.300-1.600l7.200-1.700c.9-.2 1.700.4 1.700 1.300v10.800c0 1.900-1.500 3.200-3.300 3.200-1.500 0-2.600-.9-2.600-2.300 0-1.500 1.200-2.400 2.700-2.700l1.500-.3V8.300l-6.700 1.600v9.200c0 1.900-1.500 3.200-3.300 3.200-1.500 0-2.600-.9-2.600-2.300 0-1.500 1.200-2.400 2.600-2.600z\" fill=\"currentColor\"/></svg>\"\"\").color(.grayIcon).frame(width: 16, height: 16)\n"
+     "                }\n"
+     "            }.frame(width: 30, height: 30).pressOpacity(0.8).accessibility(\"\", role: \"none\").onTap { emit(\"message\") }.margin(leading: textX - coverWidth, top: 5).id(\"cover\")\n"
+     "        }\n"
+     "        if textWidth > 0 {\n            if artistFade.text", 1),
+    (BAR_DOCUMENT,
+     "            .tint(fetching ? bar.fetchTint : .text)\n",
+     "            .tint(fetching ? bar.fetchTint : (bar.track == true ? .accent : .text))\n", 1),
     (BAR_DOCUMENT,
      "(control.id == \"mode\" ? rateX - 10 - control.w :",
      "(control.id == \"mode\" ? rateX - 10 - control.w : control.id == \"forward\" ? rateX - (bar.mode > 0 ? 20 + bar.mode : 10) - control.w :", 1),

@@ -200,7 +200,9 @@ ZStack(alignment: .topLeading) {
         HStack(spacing: 0) {
             VStack(spacing: 22, alignment: .center) {
                 Spacer()
-                MusicCover(source: player.cover, side: coverSide() * (player.phase == "paused" ? 0.86 : 1), radius: 14).shadow(color: .black, radius: 26, y: 12, opacity: 0.32).animation(.smooth).id("cover")
+                ZStack {
+                    MusicCover(source: player.cover, side: coverSide() * (player.phase == "paused" ? 0.86 : 1), radius: 14).shadow(color: .black, radius: 26, y: 12, opacity: 0.32).animation(.smooth).id("cover")
+                }.frame(width: coverSide(), height: coverSide())
                 Controls(side: clamp(coverSide(), 300, 460))
                 Spacer()
             }.frame(width: pane == "" ? size.width : panelWidth()).fillHeight().padding(top: 34).animation(duration: 0.25, curve: "easeInOut")

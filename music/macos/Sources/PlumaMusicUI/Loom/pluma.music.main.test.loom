@@ -91,16 +91,26 @@ test "a heart saves" {
     expectCall("plumaMusic.toggleSaved", args: ["track:1"])
 }
 
-test "the wide section goes back to the chats" {
+test "the wide section takes its query from the column" {
     scenario("wide")
-    tap("goBack")
-    expectCall("plumaMusic.back")
-    expect(element("hero-mix:mix_deeper").visible)
+    expect(!element("search").exists && element("hero-mix:mix_deeper").visible)
+    handle("setSearch", args: ["ледокол", true])
+    advance(400)
+    expect(state("term") == "ледокол" && element("tab.searchTabs.0").exists)
+    handle("setSearch", args: ["", false])
+    expect(state("term") == "" && element("hero-mix:mix_deeper").visible)
+}
+
+test "a phrase chosen in the wide section goes to the field of the column" {
+    scenario("wide")
+    handle("setSearch", args: ["лед", true])
+    handle("find", args: ["ледокол", true])
+    expectCall("plumaMusic.chooseQuery", args: ["ледокол"])
 }
 
 test "the covers of a featured card leave its text alone" {
     scenario("wide")
-    expect(element("heroText-mix:mix_deeper").frame.width < 372 - 93)
+    expect(element("heroText-mix:mix_deeper").frame.width < 290)
 }
 
 test "without a network the kept music is offered" {

@@ -15,6 +15,8 @@ component MusicIcon(name, side = 18, color = "text") {
         if name == "album" { Svg("""<svg viewBox="0 0 24 24"><rect x="4" y="8.500" width="16" height="12" rx="2.500" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M6 5.800h12M8 3.200h8" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg>""").color(color).frame(width: side, height: side) }
         if name == "history" { Svg("""<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.800" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M12 7v5.200H8.400" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
         if name == "plus" { Svg("""<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "home" { Svg("""<svg viewBox="0 0 24 24"><path d="M4 10.800 12 4l8 6.800V18.500a1.800 1.800 0 0 1-1.800 1.800H14.500v-5.300h-5v5.300H5.800A1.800 1.800 0 0 1 4 18.500z" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "library" { Svg("""<svg viewBox="0 0 24 24"><path d="M6.500 3.800h11" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/><rect x="4" y="7" width="16" height="13.500" rx="2.800" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M11.300 16.200v-5.700l3.700-.9v5.400" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="16.200" r="1.500" fill="currentColor"/><circle cx="13.700" cy="15.200" r="1.500" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
         if name == "chevron" { Svg("""<svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
         if name == "radio" { Svg("""<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.200" fill="currentColor"/><path d="M8.200 15.800a5.400 5.400 0 0 1 0-7.600M15.800 8.200a5.400 5.400 0 0 1 0 7.600M5.300 18.700a9.500 9.500 0 0 1 0-13.400M18.700 5.300a9.500 9.500 0 0 1 0 13.400" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg>""").color(color).frame(width: side, height: side) }
         if name == "search" { Svg("""<svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500" fill="none" stroke="currentColor" stroke-width="1.900"/><path d="m15.500 15.500 5 5" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round"/></svg>""").color(color).frame(width: side, height: side) }
@@ -48,8 +50,11 @@ component MusicPaint(colors, width, height, radius = 0) {
     }.frame(width: width, height: height).cornerRadius(radius, curve: "continuous").clip()
 }
 
-component MusicCover(source, side, radius = 6, round = false, icon = "note", colors = nil) {
+// `turned`: the cover is drawn at an angle. A picture has no smooth edges of its own, so it goes under the clip of its
+// box, whose edges are smooth.
+component MusicCover(source, side, radius = 6, round = false, icon = "note", colors = nil, turned = false) {
     let corner = round ? side / 2 : radius
+    let bleed = turned ? 2 : 0
     ZStack {
         if colors != nil {
             MusicPaint(colors: colors, width: side, height: side, radius: corner)
@@ -57,7 +62,7 @@ component MusicCover(source, side, radius = 6, round = false, icon = "note", col
             Rect().background(.surface).cornerRadius(corner).frame(width: side, height: side)
             if source == "" { MusicIcon(name: icon, side: floor(side * 0.45), color: "grayIcon") }
         }
-        if source != "" { Image(source).contentMode("fill").frame(width: side, height: side).cornerRadius(corner) }
+        if source != "" { Image(source).contentMode("fill").frame(width: side + bleed, height: side + bleed).cornerRadius(turned ? 0 : corner) }
         Rect().border(.text, 1, opacity: 0.08).cornerRadius(corner).frame(width: side, height: side)
     }.frame(width: side, height: side).cornerRadius(corner).clip().accessibility("", role: "none")
 }
@@ -131,7 +136,7 @@ component MusicTrackRow(row, list, playback, number = 0, inset = 14, separator =
                     Text(note != "" ? note : row.subtitle).font(size: 12).color(.secondary).lineLimit(1)
                 }.grow()
             }
-            MusicDownload(status: status)
+            if columns { ZStack { MusicDownload(status: status) }.frame(width: 16, height: 16) } else { MusicDownload(status: status) }
             ImageHeart(saved: row.saved, key: row.key, scope: scope)
             Text(row.duration).font(size: 12).monospaced("digits").color(.secondary).lineLimit(1).textAlign(.trailing).frame(minWidth: 34)
             if columns {
@@ -186,7 +191,7 @@ component MusicHero(card, width = 268, height = 168) {
     ZStack(alignment: .topLeading) {
         MusicPaint(colors: card.colors, width: width, height: height)
         for cover, i in slice(card.covers, 0, 3) key i {
-            MusicCover(source: cover, side: side, radius: single ? 12 : 10)
+            ZStack { MusicCover(source: cover, side: side, radius: single ? 12 : 10, turned: true) }.frame(width: side, height: side).cornerRadius(single ? 12 : 10)
                 .rotation(single ? 5 : (i - 1) * 10 + 3).shadow(color: .black, radius: 10, y: 5, opacity: 0.3)
                 .offset(x: single ? width - side - 16 : width - fan + 14 + i * 20, y: single ? 18 : (i == 1 ? 20 : 28)).zIndex(i == 1 ? 2 : 1)
         }

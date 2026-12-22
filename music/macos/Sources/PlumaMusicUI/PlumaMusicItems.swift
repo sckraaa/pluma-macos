@@ -150,6 +150,18 @@ final class PlumaMusicItemStore {
         return card(.playlist(playlist), title: playlist.title, subtitle: "", kind: PlumaMusicTexts.text("Playlist"), cover: playlist.cover, icon: "playlist")
     }
 
+    /// A playlist in the column of the section.
+    func sidebarRecord(_ playlist: PlumaMusicPlaylist) -> Value {
+        let page = PlumaMusicPage.playlist(playlist)
+        register(page)
+        return .record([
+            "key": .string(page.key),
+            "title": .string(playlist.title),
+            "subtitle": .string(PlumaMusicTexts.text("Tracks") + ": " + String(playlist.tracksCount)),
+            "cover": .string(coverName(playlist.cover, .row))
+        ])
+    }
+
     /// A mix has no picture of its own: it has the colours of its place in the row.
     func record(_ mix: PlumaMusicHomeLayout.Mix, colors: [UInt32]) -> Value {
         return card(.mix(mix, colors: colors), title: PlumaMusicTexts.home(kind: mix.kind) ?? "", subtitle: PlumaMusicItemStore.performers(mix.tracks), kind: "", cover: nil, icon: "note", colors: colors)
@@ -174,7 +186,7 @@ final class PlumaMusicItemStore {
             page = .mix(mix, colors: colors)
             caption = PlumaMusicTexts.text("Home.MadeForYou")
             title = PlumaMusicTexts.home(kind: mix.kind) ?? ""
-            subtitle = PlumaMusicItemStore.performers(mix.tracks)
+            subtitle = PlumaMusicTexts.about(mix: mix.kind) ?? PlumaMusicItemStore.performers(mix.tracks)
             for track in mix.tracks where covers.count < 3 {
                 let name = coverName(track.cover, .card)
                 if !name.isEmpty, !covers.contains(name) {
