@@ -84,8 +84,8 @@ class Config:
         self.site_host = self.site[len("https://"):]
         self.target = target
         # The Music capability (task 143 of the server repository): the version
-        # of pluma_music the app declares, 0 for none. "dev" until the app shows
-        # the section's messages: a build for a real server does not declare it.
+        # of pluma_music the app declares, 0 for none. With "dev" a build for a
+        # real server does not declare it.
         if music not in ("dev", "release"):
             raise PatchError(f"config/app.env: PLUMA_MUSIC {music!r}: \"dev\" (only builds for the development server) or \"release\"")
         try:

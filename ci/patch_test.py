@@ -109,11 +109,11 @@ class ConfigTest(unittest.TestCase):
                 area_identity.check_config(c)
 
     def test_music(self):
-        # The repository's setting: declared to the development server only.
-        self.assertEqual(load_env(APP_ENV)["PLUMA_MUSIC"], "dev")
-        self.assertEqual(Config(app_env(), "dev").music_version, 1)
-        self.assertEqual(Config(app_env(), "server").music_version, 0)
-        self.assertEqual(Config(app_env(PLUMA_MUSIC="release"), "server").music_version, 1)
+        # The repository's setting: every build declares it.
+        self.assertEqual(load_env(APP_ENV)["PLUMA_MUSIC"], "release")
+        self.assertEqual(Config(app_env(), "server").music_version, 1)
+        self.assertEqual(Config(app_env(PLUMA_MUSIC="dev"), "dev").music_version, 1)
+        self.assertEqual(Config(app_env(PLUMA_MUSIC="dev"), "server").music_version, 0)
         for value in ("", "1", "off"):
             with self.subTest(value=value), self.assertRaisesRegex(PatchError, "PLUMA_MUSIC"):
                 Config(app_env(PLUMA_MUSIC=value), "dev")
@@ -421,14 +421,14 @@ class MusicCoreTest(unittest.TestCase):
             yield tree, c
 
     def test_music_is_declared_only_where_it_can_be_shown(self):
-        with self.patched() as (tree, c):
+        with self.patched(PLUMA_MUSIC="dev") as (tree, c):
             config = tree.read(area_music_core.API_CONFIG)
             self.assertIn('        return ["pluma_cdn": 1]\n', config)
             self.assertNotIn("pluma_music", config)
             tree.write(area_music_core.API_CONFIG, config + '// "pluma_music"\n')
             with self.assertRaisesRegex(PatchError, "declared by a build that cannot show"):
                 area_music_core.verify(tree, c)
-        for target, changes in (("dev", {}), ("server", {"PLUMA_MUSIC": "release"})):
+        for target, changes in (("dev", {"PLUMA_MUSIC": "dev"}), ("server", {"PLUMA_MUSIC": "release"})):
             with self.subTest(target=target), self.patched(target, **changes) as (tree, c):
                 self.assertIn('        return ["pluma_cdn": 1, "pluma_music": 1]\n', tree.read(area_music_core.API_CONFIG))
 
