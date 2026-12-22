@@ -262,6 +262,7 @@ final class PlumaMusicScreen {
             case .generic: text = PlumaMusicTexts.text("DownloadFailed")
             case .unavailable: text = PlumaMusicTexts.text("TrackUnavailable")
             case .noSpace: text = PlumaMusicTexts.text("DownloadNoSpace")
+            case .limit: text = PlumaMusicTexts.text("DownloadLimit")
             }
         }
         return .record(["state": .string(name), "share": .double(Double(share)), "text": .string(text)])
@@ -402,7 +403,8 @@ final class PlumaMusicScreen {
             }
             return .list([])
         case .downloads?:
-            return music.offline.current.tracks.isEmpty ? .list([]) : .list([.record(["id": .string("removeDownloads"), "title": .string("Pluma.Music.RemoveAllDownloads")])])
+            // One button for both: beside each other they leave no room for the title of a narrow column.
+            return .list([.record(["id": .string("downloads"), "title": .string("Pluma.Music.DownloadsLimit")])])
         default:
             return .list([])
         }
@@ -606,6 +608,15 @@ final class PlumaMusicScreen {
         let separator: Value = .record(["separator": .bool(true)])
         let closing: Value = .record(["id": .string("close"), "title": .string(localizedString("Navigation.Close")), "icon": .string("menu_close_multiple")])
         var items: [Value] = []
+        if key == "downloads" {
+            let kept = music.offline.current
+            let current = kept.limit
+            let removal = kept.tracks.isEmpty ? [] : [separator, item("removeDownloads", "RemoveAllDownloads", "menu_delete", destructive: true)]
+            return PlumaMusicOfflineStore.limits.map { limit in
+                let title = limit == 0 ? PlumaMusicTexts.text("NoLimit") : String.prettySized(with: limit, round: true)
+                return .record(["id": .string(String(limit)), "title": .string(title), "icon": .string(limit == current ? "menu_check_selected" : ""), "destructive": .bool(false)])
+            } + removal
+        }
         if let track = store.track(key) {
             if !track.isUnavailable {
                 items += [item("next", "PlayNext", "menu_send_now"), item("queue", "AddToQueue", "menu_list"), item("radio", "StartRadio", "menu_voice"), separator]
@@ -693,6 +704,12 @@ final class PlumaMusicScreen {
         action("toggleSaved") { screen, args, _ in screen.toggleSaved(args.first?.text ?? "") }
         action("pick") { screen, args, _ in
             guard args.count > 2 else {
+                return
+            }
+            if args[1].text == "downloads" {
+                if let limit = Int64(args[0].text) {
+                    screen.music.offline.setLimit(limit)
+                }
                 return
             }
             screen.pick(args[0].text, key: args[1].text, list: args[2].text)

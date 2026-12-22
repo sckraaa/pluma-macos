@@ -40,6 +40,8 @@ on itemMenu(key, list) {
 on picked(action) {
     if action == "delete" {
         ui.confirm("deleted", l10n("Pluma.Music.DeletePlaylist"), l10n("Pluma.Music.DeletePlaylistText"), l10n("Modal.Delete"), true)
+    } else if action == "removeDownloads" {
+        ui.confirm("downloadsRemoved", l10n("Pluma.Music.RemoveAllDownloads"), l10n("Pluma.Music.RemoveAllDownloadsText"), l10n("Pluma.Music.RemoveAllDownloads"), true)
     } else {
         plumaMusic.pick(action, menuKey, menuList)
     }
@@ -50,8 +52,8 @@ on barButton(id) {
         ui.confirm("cleared", l10n("Pluma.Music.ClearHistory"), l10n("Pluma.Music.ClearHistoryText"), l10n("Pluma.Music.ClearHistory"), true)
     } else if id == "new" {
         plumaMusic.newPlaylist()
-    } else if id == "removeDownloads" {
-        ui.confirm("downloadsRemoved", l10n("Pluma.Music.RemoveAllDownloads"), l10n("Pluma.Music.RemoveAllDownloadsText"), l10n("Pluma.Music.RemoveAllDownloads"), true)
+    } else if id == "downloads" {
+        emit("itemMenu", id, "")
     }
 }
 on downloadsRemoved() { plumaMusic.removeDownloads() }

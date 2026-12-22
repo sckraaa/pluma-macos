@@ -591,6 +591,11 @@ public final class PlumaMusicPlayerController: APController, PlumaMusicTrackPlay
         super.audioPlayerDidFinishPlaying()
     }
 
+    /// The shuffled order is this class's own, and what has been played says nothing of its end.
+    override var plumaIsQueueOver: Bool? {
+        return state.orderState == .random && state.repeatState == .none ? nextIndex == nil : nil
+    }
+
     @discardableResult public override func next() -> Bool {
         failure = .skip
         guard state.orderState == .random, nextEnabled else {

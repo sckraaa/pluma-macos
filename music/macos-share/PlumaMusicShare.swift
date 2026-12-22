@@ -1,6 +1,7 @@
 import AppAnalytics
 import AudioPlayerCore
 import ChatModeTypes
+import ChatUI
 import Foundation
 import InputView
 import LoomCore
@@ -21,11 +22,14 @@ public final class PlumaMusicShareObject: ShareObject, ShareDeliveryProviding {
     private let media: PlumaMusicMedia
     /// The message that is forwarded; nil for music sent from the section.
     private let message: Message?
+    /// What the app would have shared: its link and what it does to the chat stay.
+    private let original: ShareObject?
     let moment: PlumaMusicMoment?
 
-    public init(_ context: any AccountContextProtocol, media: PlumaMusicMedia, message: Message? = nil) {
+    public init(_ context: any AccountContextProtocol, media: PlumaMusicMedia, message: Message? = nil, original: ShareObject? = nil) {
         self.media = media
         self.message = message
+        self.original = original
         self.moment = (media as? TelegramMediaPlumaTrack).map { PlumaMusicMoment(context: context, track: $0.track, initial: $0.startTimestamp) }
         super.init(context)
     }
@@ -43,7 +47,15 @@ public final class PlumaMusicShareObject: ShareObject, ShareDeliveryProviding {
         guard messages.count == 1, let message = messages.first, message.id.namespace == Namespaces.Message.Cloud, let media = message.plumaTrackMedia else {
             return share
         }
-        return PlumaMusicShareObject(share.context, media: media, message: message)
+        return PlumaMusicShareObject(share.context, media: media, message: message, original: share)
+    }
+
+    public override var hasLink: Bool {
+        return original?.hasLink ?? false
+    }
+
+    public override func shareLink() {
+        original?.shareLink()
     }
 
     public override var messagesCount: Int {
@@ -72,16 +84,14 @@ public final class PlumaMusicShareObject: ShareObject, ShareDeliveryProviding {
         return performWithResults(to: peerIds, threadId: threadId, comment: comment, sendPaidMessageStars: sendPaidMessageStars, analyticsContext: nil) |> ignoreValues
     }
 
-    /// A message whose moment is another one now is forwarded with it; without any moment it is sent anew, as a forward
-    /// keeps the one it has.
+    /// A message whose moment is another one now is forwarded with it, and with zero when it goes without any: a forward
+    /// that names none keeps the one it has.
     private func content(attributes: [MessageAttribute], threadId: Int64?, replyTo: EngineMessageReplySubject?) -> EnqueueMessage {
         if let message {
             if moment?.isChanged != true {
                 return .forward(source: message.id, threadId: threadId, grouping: .none, attributes: attributes, correlationId: nil)
             }
-            if let seconds = moment?.state.seconds {
-                return .forward(source: message.id, threadId: threadId, grouping: .none, attributes: attributes + [ForwardVideoTimestampAttribute(timestamp: seconds)], correlationId: nil)
-            }
+            return .forward(source: message.id, threadId: threadId, grouping: .none, attributes: attributes + [ForwardVideoTimestampAttribute(timestamp: moment?.state.seconds ?? 0)], correlationId: nil)
         }
         return .message(text: "", attributes: attributes, inlineStickers: [:], mediaReference: .standalone(media: moment?.media ?? media), threadId: threadId, replyToMessageId: replyTo, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])
     }
@@ -95,11 +105,17 @@ public final class PlumaMusicShareObject: ShareObject, ShareDeliveryProviding {
         defer { presentation.end() }
         guard !peerIds.isEmpty else { return .single([]) }
         let context = self.context
+        if original is ForwardMessagesObject, let controller = context.bindings.rootNavigation().controller as? ChatInterfaceController {
+            controller.chatInteraction.update({ $0.withoutSelectionState() })
+        }
         let threadIds = self.threadIds
         let signals = peerIds.map { peerId -> Signal<ShareRecipientDelivery, NoError> in
             let threadId = threadIds[peerId] ?? threadId
-            let attributes = self.attributes(peerId, sendPaidMessageStars: sendPaidMessageStars[peerId])
-            return context.account.postbox.transaction { $0.getPeer(peerId) } |> deliverOnMainQueue |> mapToSignal { peer -> Signal<ShareRecipientDelivery, NoError> in
+            let ownAttributes = self.attributes(peerId, sendPaidMessageStars: sendPaidMessageStars[peerId])
+            // In a group the person may write as a channel of theirs.
+            let sendAs = getCachedDataView(peerId: peerId, postbox: context.account.postbox) |> take(1) |> map { ($0 as? CachedChannelData)?.sendAsPeerId }
+            return combineLatest(context.account.postbox.transaction { $0.getPeer(peerId) }, sendAs) |> deliverOnMainQueue |> mapToSignal { peer, sendAs -> Signal<ShareRecipientDelivery, NoError> in
+                let attributes = ownAttributes + (sendAs.map { [SendAsMessageAttribute(peerId: $0)] } ?? [])
                 let replyTo = makeThreadReplySubject(peerId: peerId, threadId: threadId, isMonoforum: peer?.isMonoForum ?? false)
                 let commentResult: Signal<ShareDeliveryPart?, NoError>
                 if let comment, !comment.inputText.isEmpty {

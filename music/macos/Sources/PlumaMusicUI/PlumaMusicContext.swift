@@ -25,6 +25,9 @@ final class PlumaMusicContext {
     /// The section is on for this account; known a moment after the start.
     private(set) var isEnabled: Bool
     private var enabledDisposable: Disposable?
+    private var limitDisposable: Disposable?
+    /// nil until the store has said: what was refused before the start is no news.
+    private var isLimitReached: Bool?
     /// The covers the lists named, by the ids of their photos: a document's image has a name alone.
     private let covers = Atomic<[Int64: TelegramMediaImage]>(value: [:])
 
@@ -52,6 +55,14 @@ final class PlumaMusicContext {
         enabledDisposable = (PlumaMusic.isEnabled(context: context) |> deliverOnMainQueue).start(next: { [weak self] value in
             self?.isEnabled = value
         })
+        limitDisposable = (offline.state |> map { $0.tracks.contains(where: { $0.status == .failed(.limit) }) } |> distinctUntilChanged |> deliverOnMainQueue).start(next: { [weak self] isReached in
+            if let self {
+                if isReached, self.isLimitReached == false {
+                    self.notice(PlumaMusicTexts.text("DownloadLimit"))
+                }
+                self.isLimitReached = isReached
+            }
+        })
         player.trackFailed = { [weak self] _, error in
             self?.notice(PlumaMusicTexts.error(error))
         }
@@ -59,6 +70,7 @@ final class PlumaMusicContext {
 
     deinit {
         enabledDisposable?.dispose()
+        limitDisposable?.dispose()
     }
 
     // MARK: Covers

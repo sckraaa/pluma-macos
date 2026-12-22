@@ -62,10 +62,8 @@ final class PlumaMusicAttach {
     }
 
     private func close() {
-        for moment in moments.values {
-            moment.finish()
-        }
         moments = [:]
+        endTrying()
     }
 
     private func libraries() -> LoomLibraries {
@@ -190,8 +188,16 @@ final class PlumaMusicAttach {
         momentPromise.set(key)
     }
 
+    /// What played before a moment was tried is back, also after the line it was tried with is gone.
+    private func endTrying() {
+        if let context {
+            PlumaMusic.endTrying(context: context)
+        }
+    }
+
     private func dropMoment(_ key: String) {
         moments[key] = nil
+        endTrying()
         if momentKey == key {
             momentKey = ""
         }

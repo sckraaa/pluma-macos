@@ -25,6 +25,12 @@ LOOM_INSTALL = "Telegram-Mac/packages-integration/hooks/LoomUIInstall.swift"
 # in the items, its generation of a playback, the state it sets while there is
 # no sound yet.
 PLAYER_EDITS = (
+    (PLAYER, "            isAtEnd = played.count >= pullItems.count - 1\n",
+     "            isAtEnd = plumaIsQueueOver ?? (played.count >= pullItems.count - 1) // pluma\n", 1),
+    (PLAYER, "    public func audioPlayerDidFinishPlaying() {\n",
+     "    // pluma: a queue with an order of its own says when it ends.\n"
+     "    var plumaIsQueueOver: Bool? { return nil }\n\n"
+     "    public func audioPlayerDidFinishPlaying() {\n", 1),
     (PLAYER, "    public fileprivate(set) var state:APState {\n", "    public internal(set) var state:APState { // pluma: PlumaMusicPlayerController\n", 1),
     (PLAYER, "    fileprivate func updateMetadata(from item: APSongItem) {\n", "    func updateMetadata(from item: APSongItem) { // pluma\n", 1),
     (PLAYER, "        public fileprivate(set) var status: Status\n", "        public internal(set) var status: Status // pluma\n", 1),

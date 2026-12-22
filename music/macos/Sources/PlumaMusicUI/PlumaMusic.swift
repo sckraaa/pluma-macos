@@ -117,6 +117,7 @@ public extension PlumaMusic {
         return stateManager.plumaListening(peerId: peerId)
         |> map { $0?.track }
         |> distinctUntilChanged
+        |> deliverOnMainQueue
     }
 
     /// Plays one track; the one that plays already is paused or goes on.

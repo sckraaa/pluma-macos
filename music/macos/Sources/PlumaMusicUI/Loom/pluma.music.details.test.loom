@@ -61,8 +61,15 @@ test "the wide page has its own way back and the menu of a row" {
 
 test "all the downloads go only after a yes" {
     scenario("downloads")
-    handle("barButton", args: ["removeDownloads"])
+    handle("picked", args: ["removeDownloads"])
     expectCall("plumaMusic.removeDownloads", count: 0)
     handle("downloadsRemoved")
     expectCall("plumaMusic.removeDownloads")
+}
+
+test "the limit of the downloads is picked from the menu of the bar" {
+    scenario("downloads")
+    handle("barButton", args: ["downloads"])
+    handle("picked", args: ["1073741824"])
+    expectCall("plumaMusic.pick", args: ["1073741824", "downloads", ""])
 }

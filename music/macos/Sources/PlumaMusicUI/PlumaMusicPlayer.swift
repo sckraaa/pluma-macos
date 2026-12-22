@@ -281,8 +281,9 @@ final class PlumaMusicPlayer: NSObject, APDelegate {
     /// The person moves the line of the moment a track is to be sent with: the track is heard from there. The track that
     /// plays is rewound; any other one begins, and what played before it is kept until `endTrying`.
     func tryMoment(of track: PlumaMusicTrack, at position: Double) {
-        if let preview, preview.controller === current {
-            if preview.trackId == track.id {
+        // Nothing plays: the one that was tried came to its end, and what played before it still waits.
+        if let preview, preview.controller === current || current == nil {
+            if preview.trackId == track.id, current != nil {
                 seek(position)
             } else if let before = preview.before, (before.controller as? PlumaMusicTrackPlayer)?.currentTrack?.id == track.id {
                 // Back to the track that played before: it is rewound itself, and there is nothing to put back.
