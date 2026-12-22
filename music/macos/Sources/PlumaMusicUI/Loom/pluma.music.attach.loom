@@ -1,0 +1,191 @@
+import plumaMoment
+import plumaMusic
+import plumaMusicAttach
+import ui
+import "./pluma.music.parts.loom"
+
+title "Pluma.Music.Title"
+meta presentation = "modal"
+meta closeButton = true
+meta fixedHeight = 540
+
+state single = false
+state tab = 0
+state query = ""
+state term = ""
+state comment = ""
+state selecting = false
+state chosen = []
+state playing = nil from plumaMusicAttach.playing()
+state list = ["state": "loading", "title": "", "tracks": [], "cards": [], "hasMore": false] from plumaMusicAttach.items(tab, term)
+state moment = ["key": "", "shown": false, "on": false, "value": 0, "time": "", "length": "", "times": [:]] from plumaMoment.state()
+state playback = ["track": "", "phase": ""] from plumaMusic.playback()
+state menuKey = ""
+
+func place(key) = findIndex(chosen, k => k == key)
+func rows() = filter(list.tracks, t => !playing || term != "" || t.key != playing.key)
+
+on typed(text) {
+    if trim(text) == "" { term = "" } else { debounce("search", 0.35) { term = trim(query) } }
+}
+on retry() { plumaMusicAttach.retry(tab, term) }
+on loadMore(id) { plumaMusicAttach.loadMore(tab, term) }
+on send(keys) {
+    plumaMusicAttach.send(keys, comment)
+    ui.done(true)
+}
+on tapped(key) {
+    if !selecting && plumaMusicAttach.adds() {
+        emit("held", key)
+    } else if !selecting {
+        emit("send", [key])
+    } else if place(key) >= 0 {
+        chosen = filter(chosen, k => k != key)
+        if count(chosen) == 0 { withAnimation(0.2) { selecting = false } }
+    } else {
+        chosen.append(key)
+    }
+}
+on held(key) {
+    if !single {
+        withAnimation(0.2) { selecting = true }
+        if place(key) < 0 { chosen.append(key) }
+    }
+}
+on rowMenu(key) {
+    menuKey = key
+    let isTrack = startsWith(key, "track:")
+    ui.menu("rowPicked", [["id": "send", "title": l10n("SendAudio.Send"), "icon": "menu_send_now"]]
+        + (isTrack ? [["id": "moment", "title": l10n("Pluma.Music.SendFromMoment"), "icon": "menu_schedule_message"]] : [])
+        + (single ? [] : [["id": "select", "title": l10n("ShareModal.Select"), "icon": "menu_select_messages"]]))
+}
+on rowPicked(action) {
+    if action == "send" { emit("send", [menuKey]) } else if action == "select" { emit("held", menuKey) } else if action == "moment" { withAnimation(0.2) { plumaMusicAttach.openMoment(menuKey) } }
+}
+on key(name) {
+    if name == "escape" && selecting {
+        withAnimation(0.2) { selecting = false; chosen = [] }
+    } else {
+        ui.pass()
+    }
+}
+
+component Number(key) {
+    let index = place(key)
+    ZStack {
+        if index >= 0 {
+            Circle().fill(.accent).frame(width: 22, height: 22)
+            Text(str(index + 1)).font(size: 12, weight: .medium).color(.accentText).lineLimit(1)
+        } else {
+            Circle().border(.grayIcon, 1.5).frame(width: 21, height: 21)
+        }
+    }.frame(width: 22, height: 22).transition(.fade)
+}
+
+component MomentLine() {
+    VStack(spacing: 2) {
+        HStack(spacing: 8) {
+            Slider(moment.value, lineWidth: 4).linear(["align": "center", "round": true, "radius": 2]).background("text@0.15").tint(moment.on ? "accent" : "grayIcon").fillWidth().frame(height: 18)
+                .accessibility(l10n("Pluma.Music.SendFromMoment"), role: "slider", value: moment.time).id("momentLine").onChange { plumaMoment.move(newValue) }
+            ZStack { MusicIcon(name: "close", side: 11, color: "grayIcon") }.frame(width: 20, height: 20).background("text@0.07").cornerRadius(10).id("momentClose")
+                .accessibility(l10n("Pluma.Music.RemoveMoment"), role: "button").onTap { withAnimation(0.2) { plumaMusicAttach.dropMoment(moment.key) } }
+        }.fillWidth()
+        HStack(spacing: 0) {
+            Text(moment.time).font(size: 11, weight: .medium).monospaced("digits").color(moment.on ? "accent" : "secondary").id("momentTime")
+            Spacer()
+            Text(moment.length).font(size: 11).monospaced("digits").color(.secondary).margin(trailing: 28)
+        }.fillWidth()
+    }.padding(leading: selecting ? 94 : 62, trailing: 12, bottom: 8).fillWidth().transition(.fade)
+}
+
+component TrackRow(row, separator) {
+    VStack(spacing: 0) {
+        HStack(spacing: 10) {
+            if selecting { Number(key: row.key) }
+            MusicCover(source: row.cover, side: 40, round: true)
+            VStack(spacing: 2, alignment: .leading) {
+                HStack(spacing: 5) {
+                    Text(row.title).font(size: 13, weight: .medium).color(playback.track == row.id ? "accent" : "text").lineLimit(1)
+                    if row.explicit { MusicExplicit() }
+                }
+                Text(row.album != "" ? row.subtitle + " • " + row.album : row.subtitle).font(size: 12).color(.secondary).lineLimit(1)
+            }.grow()
+            Text(moment.times[row.key] ?? row.duration).font(size: 12).monospaced("digits").color(moment.times[row.key] ? "accent" : "secondary").lineLimit(1)
+        }.padding(h: 12).frame(height: 54).fillWidth().hoverColor("text@0.04").pressColor("text@0.08").id("row-" + row.key)
+            .accessibility(row.title, role: "button", value: row.subtitle)
+            .onTap { emit("tapped", row.key) }.onLongPress { emit("held", row.key) }.onMenu { emit("rowMenu", row.key) }
+        if moment.shown && moment.key == row.key { MomentLine() }
+        if separator { Divider().padding(leading: selecting ? 94 : 62) }
+    }.fillWidth()
+}
+
+component CollectionRow(card, separator) {
+    VStack(spacing: 0) {
+        HStack(spacing: 10) {
+            if selecting { Number(key: card.key) }
+            MusicCover(source: card.cover, side: 40, icon: card.icon)
+            VStack(spacing: 2, alignment: .leading) {
+                Text(card.title).font(size: 13, weight: .medium).color(.text).lineLimit(1)
+                Text(card.detail).font(size: 12).color(.secondary).lineLimit(1)
+            }.grow()
+        }.padding(h: 12).frame(height: 54).fillWidth().hoverColor("text@0.04").pressColor("text@0.08").id("row-" + card.key)
+            .accessibility(card.title, role: "button", value: card.detail)
+            .onTap { emit("tapped", card.key) }.onLongPress { emit("held", card.key) }.onMenu { emit("rowMenu", card.key) }
+        if separator { Divider().padding(leading: selecting ? 94 : 62) }
+    }.fillWidth()
+}
+
+component ListTitle(text) {
+    Text(upper(text)).font(size: 11, weight: .medium).color(.secondary).lineLimit(1).padding(h: 14, top: 14, bottom: 6)
+}
+
+ZStack(alignment: .bottom) {
+    ScrollView {
+        VStack(spacing: 0, alignment: .leading) {
+            SearchField(l10n("Pluma.Music.SearchHint"), text: $query).background(.card).loading(term != "" && list.state == "loading").frame(height: 30).fillWidth().margin(h: 14, top: 6, bottom: 6).id("search")
+                .onChange { emit("typed", newValue) }
+            if playing && term == "" {
+                ListTitle(text: l10n("Pluma.Music.NowPlaying"))
+                VStack(spacing: 0) {
+                    TrackRow(row: playing, separator: false)
+                    if !(moment.shown && moment.key == playing.key) {
+                        HStack(spacing: 8) {
+                            Checkbox(selected: false)
+                            Text(l10n("Pluma.Music.SendFromMoment")).font(size: 12).color(.secondary).lineLimit(1)
+                            Spacer()
+                        }.padding(leading: selecting ? 94 : 62, bottom: 10).fillWidth().id("playingMoment").accessibility(l10n("Pluma.Music.SendFromMoment"), role: "button")
+                            .onTap { withAnimation(0.2) { plumaMusicAttach.openMoment(playing.key) } }
+                    }
+                }.background("text@0.04").cornerRadius(12, curve: "continuous").clip().margin(h: 10)
+            }
+            VStack { Segments(titles: [l10n("Pluma.Music.Tracks"), l10n("Pluma.Music.Playlists"), l10n("Pluma.Music.Albums")], selected: tab, compact: true).fillWidth().id("kinds").onChange { tab = newValue } }.padding(h: 12, top: 14).fillWidth()
+            if list.title != "" && term == "" && list.state == "ready" && count(list.tracks) + count(list.cards) > 0 { ListTitle(text: list.title) } else { Spacer().frame(height: 10) }
+            if list.state == "loading" {
+                MusicLoadingRows(rows: 6, inset: 12)
+            } else if list.state == "failed" {
+                MusicNotice(title: l10n("Pluma.Music.Unavailable"), text: "", retry: true)
+            } else if count(rows()) + count(list.cards) == 0 {
+                MusicNotice(title: l10n(term != "" ? "Pluma.Music.NothingFound" : "Pluma.Music.Empty"), text: "")
+            } else {
+                List(spacing: 0) {
+                    for row, i in rows() key row.key { TrackRow(row: row, separator: i < count(rows()) - 1) }
+                    for card, i in list.cards key card.key { CollectionRow(card: card, separator: i < count(list.cards) - 1) }
+                }.loadMore(id: "attach", hasMore: list.hasMore, token: count(list.tracks) + count(list.cards))
+            }
+            Spacer().frame(height: selecting ? 64 : 12)
+        }.fillWidth()
+    }.fillWidth().fillHeight().id("attachScroll")
+    if selecting {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 10, alignment: .bottom) {
+                VStack { TextField(l10n("PreviewSender.CommentPlaceholder"), text: $comment).lineLimit(4).fillWidth().id("comment") }.padding(v: 16).fillWidth()
+                HStack(spacing: 6) {
+                    Text(l10n("SendAudio.Send")).font(size: 13, weight: .medium).color(.accentText).lineLimit(1)
+                    Text(str(count(chosen))).font(size: 12, weight: .bold).color(.accent).textAlign(.center).padding(h: 6).frame(minWidth: 20, height: 20).background(.accentText).cornerRadius(10)
+                }.padding(h: 12).frame(height: 32).background(.accent).cornerRadius(16).pressScale(1.03).margin(bottom: 8).id("sendChosen").accessibility(l10n("SendAudio.Send"), role: "button", value: str(count(chosen)))
+                    .onTap { emit("send", chosen) }
+            }.padding(h: 14).fillWidth()
+        }.background(.background).fillWidth().transition(.fade).id("chosenBar")
+    }
+}.fillWidth().fillHeight()

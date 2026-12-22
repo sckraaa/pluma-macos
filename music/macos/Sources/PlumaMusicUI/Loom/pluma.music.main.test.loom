@@ -1,0 +1,120 @@
+test "home shows the picks, the shelves and both charts, and plays them" {
+    expect(element("hero-mix:mix_deeper").visible && element("shelf-Recently played").exists)
+    tap("play-mix:mix_deeper")
+    expectCall("plumaMusic.playAll", args: ["mix:mix_deeper"])
+    tap("card-album:0")
+    expectCall("plumaMusic.open", args: ["album:0"])
+}
+
+test "a row of a chart plays the chart from its place" {
+    scenario("tall")
+    tap("row-track:1")
+    expectCall("plumaMusic.play", args: ["track:1", "home:chart_cis"])
+    tap("shelf-Top: World")
+    expectCall("plumaMusic.open", args: ["chart:chart_world"])
+}
+
+test "the avatar opens the profile" {
+    tap("profile")
+    expectCall("plumaMusic.openProfile")
+}
+
+test "an unavailable section says so and asks again" {
+    scenario("failed")
+    expect(element("noticeTitle").visible)
+    tap("retry")
+    expectCall("plumaMusic.retry", args: ["home"])
+}
+
+test "the library opens its lists" {
+    select("tabs", 1)
+    expect(state("tab") == 1 && element("open-library:playlists").visible)
+    tap("open-library:history")
+    expectCall("plumaMusic.open", args: ["library:history"])
+    tap("card-album:0")
+    expectCall("plumaMusic.open", args: ["album:0"])
+}
+
+test "an empty library explains itself" {
+    scenario("libraryEmpty")
+    expect(element("noticeText").visible)
+}
+
+test "a typed query is searched for after a pause" {
+    type("search", "led")
+    expect(state("term") == "")
+    advance(200)
+    expect(state("term") == "")
+    advance(200)
+    expect(state("term") == "led")
+}
+
+test "a suggestion is searched for at once and remembered" {
+    scenario("typing")
+    tap("phrase-ледокол")
+    expect(state("term") == "ледокол" && state("query") == "ледокол")
+    expectCall("plumaMusic.remember", args: ["ледокол"])
+}
+
+test "recent searches are there before the first letter" {
+    scenario("recent")
+    expect(element("phrase-берега").visible)
+    tap("clearRecent")
+    expectCall("plumaMusic.clearRecent")
+}
+
+test "results play, and the kinds are chosen by the tabs" {
+    scenario("results")
+    expect(element("row-artist:1").visible && element("waiting-found-1").exists)
+    tap("row-found-track:2")
+    expectCall("plumaMusic.play", args: ["track:2", "search"])
+    tap("tab.searchTabs.2")
+    expect(state("searchTab") == 2)
+    expectCall("plumaMusic.loadMore", args: ["search"])
+}
+
+test "a failed search is asked again" {
+    scenario("searchFailed")
+    tap("retry")
+    expect(state("searchAttempt") == 1)
+}
+
+test "leaving the search brings the home screen back" {
+    scenario("results")
+    handle("cancelSearch")
+    expect(state("query") == "" && element("hero-mix:mix_deeper").exists)
+}
+
+test "a heart saves" {
+    scenario("results")
+    tap("heart-found-track:1")
+    expectCall("plumaMusic.toggleSaved", args: ["track:1"])
+}
+
+test "the wide section takes its query from the column" {
+    scenario("wide")
+    expect(!element("search").exists && element("hero-mix:mix_deeper").visible)
+    handle("setSearch", args: ["ледокол", true])
+    advance(400)
+    expect(state("term") == "ледокол" && element("tab.searchTabs.0").exists)
+    handle("setSearch", args: ["", false])
+    expect(state("term") == "" && element("hero-mix:mix_deeper").visible)
+}
+
+test "a phrase chosen in the wide section goes to the field of the column" {
+    scenario("wide")
+    handle("setSearch", args: ["лед", true])
+    handle("find", args: ["ледокол", true])
+    expectCall("plumaMusic.chooseQuery", args: ["ледокол"])
+}
+
+test "the covers of a featured card leave its text alone" {
+    scenario("wide")
+    expect(element("heroText-mix:mix_deeper").frame.width < 290)
+}
+
+test "without a network the kept music is offered" {
+    scenario("offline")
+    tap("kept")
+    expectCall("plumaMusic.open", args: ["library:downloads"])
+}

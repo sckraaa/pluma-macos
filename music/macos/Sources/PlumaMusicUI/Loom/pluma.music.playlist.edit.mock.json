@@ -1,0 +1,14 @@
+{
+ "width": 360,
+ "height": 300,
+ "state": {
+  "name": "В дорогу",
+  "button": {
+   "title": "Modal.Save",
+   "enabled": true
+  }
+ },
+ "scenarios": {
+  "default": {}
+ }
+}

@@ -1,0 +1,64 @@
+import plumaMusic
+import ui
+import "./pluma.music.parts.loom"
+
+meta background = "clear"
+meta acceptsFocus = false
+meta structuralAnimation = 0
+
+state size = ["width": 1000, "height": 72]
+state player = ["on": false, "key": "", "id": "", "title": "", "subtitle": "", "cover": "", "small": "", "saved": false, "phase": "", "shuffle": false, "repeat": "none", "alike": false, "steps": false, "clip": false, "preparingClip": false, "volume": 0, "editable": false] from plumaMusic.player()
+state clock = ["value": 0, "run": nil, "time": "0:00", "left": ""] from plumaMusic.clock()
+
+// How many times the bar came back into a window: the line that ran by itself stopped with it and starts anew.
+state returns = 0
+
+on returned() { returns += 1 }
+
+func run() = clock.run == nil ? nil : ["duration": clock.run.duration, "begin": clock.run.begin, "offset": clock.run.offset, "speed": clock.run.speed, "seek": clock.run.seek + returns * 1000000]
+
+on itemMenu() { ui.menu("picked", plumaMusic.menu(player.key, "bar")) }
+on picked(action) {
+    if action == "close" { plumaMusic.control("close") } else { plumaMusic.pick(action, player.key, "") }
+}
+
+component BarIcon(icon, id, label, side = 18, color = "text", enabled = true) {
+    ZStack { MusicIcon(name: icon, side: side, color: color) }.frame(width: 32, height: 32).cornerRadius(8).hoverColor("text@0.06").pressScale(1.06)
+        .opacity(enabled ? 1 : 0.35).disabled(!enabled).id(id).accessibility(label, role: "button")
+}
+
+HStack(spacing: 14) {
+    HStack(spacing: 4) {
+        BarIcon(icon: "previous", id: "previous", label: l10n("VoiceOver.Common.Previous"), side: 21).onTap { plumaMusic.control("previous") }
+        BarIcon(icon: player.phase == "paused" ? "play" : "pause", id: "play", label: l10n(player.phase == "paused" ? "VoiceOver.Common.Play" : "VoiceOver.Common.Pause"), side: 21).onTap { plumaMusic.control("play") }
+        BarIcon(icon: "next", id: "next", label: l10n("VoiceOver.Common.Next"), side: 21, enabled: player.steps).onTap { plumaMusic.control("next") }
+    }
+    ZStack {
+        MusicCover(source: player.small, side: 42, radius: 9)
+        if player.phase == "waiting" {
+            Rect().fill("#000000@0.45").cornerRadius(9).frame(width: 42, height: 42)
+            Spinner().color("#ffffff").frame(width: 18, height: 18)
+        }
+    }.frame(width: 42, height: 42).pressOpacity(0.8).id("cover").accessibility(player.title, role: "button").onTap { plumaMusic.openPlayer("") }
+    VStack(spacing: 3, alignment: .leading) {
+        HStack(spacing: 0) {
+            Text {
+                Span(player.title).font(size: 13, weight: .medium).color(.text)
+                Span(" · " + (player.phase == "waiting" ? l10n("Pluma.Music.Preparing") : player.subtitle)).font(size: 13).color(.text, opacity: 0.6)
+            }.font(size: 13).lineLimit(1)
+            Spacer()
+        }.fillWidth().id("now").accessibility(player.title, role: "button", value: player.subtitle).onTap { plumaMusic.openPlayer("") }
+        Slider(clock.value, lineWidth: 4).linear(["align": "center", "round": true, "radius": 2, "live": false]).playback(run())
+            .background("text@0.16").tint(.accent).fillWidth().frame(height: 12)
+            .accessibility(l10n("VoiceOver.Common.PlaybackPosition"), role: "slider", value: clock.time).id("line")
+            .onChange { plumaMusic.seek(newValue) }
+    }.grow()
+    HStack(spacing: 4) {
+        if player.key != "" { ImageHeart(saved: player.saved, key: player.key, color: "text", side: 19) }
+        if size.width >= 460 {
+            BarIcon(icon: "words", id: "words", label: l10n("Pluma.Music.Lyrics"), side: 19).onTap { plumaMusic.openPlayer("lyrics") }
+            BarIcon(icon: "list", id: "queue", label: l10n("Pluma.Music.UpNext"), side: 19).onTap { plumaMusic.openPlayer("queue") }
+        }
+        if player.key != "" { BarIcon(icon: "forward", id: "forward", label: l10n("Pluma.Music.SendToChat"), side: 19).onTap { plumaMusic.share(player.key) } }
+    }
+}.padding(leading: 18, trailing: 18).fillWidth().fillHeight().background("card@0.6").cornerRadius(999).glass(radius: 999, appearance: "chrome").geometry($size).id("bar").onMenu { emit("itemMenu") }

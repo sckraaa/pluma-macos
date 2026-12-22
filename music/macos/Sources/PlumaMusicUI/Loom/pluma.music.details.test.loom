@@ -1,0 +1,75 @@
+test "an album plays, shuffles and is saved" {
+    tap("playAll")
+    expectCall("plumaMusic.playAll", args: ["album:3"])
+    tap("shuffleAll")
+    expectCall("plumaMusic.shuffleAll", args: ["album:3"])
+    tap("heart-album:3")
+    expectCall("plumaMusic.toggleSaved", args: ["album:3"])
+    tap("row-track:4")
+    expectCall("plumaMusic.play", args: ["track:4", "page"])
+}
+
+test "the tracks of the account's own playlist are put in order" {
+    scenario("playlist")
+    move("row-track:1", to: 2)
+    expectCall("plumaMusic.move", args: [0, 2])
+    expect(state("order")[0].id == "2" && state("order")[2].id == "1")
+    handle("orderFailed")
+    expect(state("order") == nil)
+}
+
+test "another's list keeps its order" {
+    handle("reordered", args: [0, 2])
+    expectCall("plumaMusic.move", count: 0)
+}
+
+test "a playlist is deleted only after a yes" {
+    scenario("playlist")
+    handle("itemMenu", args: ["playlist:1", ""])
+    handle("picked", args: ["delete"])
+    expectCall("plumaMusic.pick", count: 0)
+    handle("deleted")
+    expectCall("plumaMusic.pick", args: ["delete", "playlist:1", ""])
+}
+
+test "a deleted playlist offers no retry" {
+    scenario("gone")
+    expect(element("noticeTitle").visible && !element("retry").exists)
+}
+
+test "a failure is asked again" {
+    scenario("failed")
+    tap("retry")
+    expectCall("plumaMusic.retry", args: ["page"])
+}
+
+test "an album is downloaded, sent and leads to its artist" {
+    tap("download")
+    expectCall("plumaMusic.download", args: ["album:3"])
+    tap("share")
+    expectCall("plumaMusic.share", args: ["album:3"])
+    tap("pageSubtitle")
+    expectCall("plumaMusic.open", args: ["artist:1"])
+}
+
+test "the wide page has its own way back and the menu of a row" {
+    scenario("wide")
+    tap("goBack")
+    expectCall("plumaMusic.back")
+    expect(element("rowMore-track:1").visible)
+}
+
+test "all the downloads go only after a yes" {
+    scenario("downloads")
+    handle("picked", args: ["removeDownloads"])
+    expectCall("plumaMusic.removeDownloads", count: 0)
+    handle("downloadsRemoved")
+    expectCall("plumaMusic.removeDownloads")
+}
+
+test "the limit of the downloads is picked from the menu of the bar" {
+    scenario("downloads")
+    handle("barButton", args: ["downloads"])
+    handle("picked", args: ["1073741824"])
+    expectCall("plumaMusic.pick", args: ["1073741824", "downloads", ""])
+}

@@ -1,0 +1,53 @@
+test "the controls run the player" {
+    tap("play")
+    expectCall("plumaMusic.control", args: ["play"])
+    tap("next")
+    expectCall("plumaMusic.control", args: ["next"])
+    tap("heart")
+    expectCall("plumaMusic.toggleSaved", args: ["track:1"])
+    tap("forward")
+    expectCall("plumaMusic.share", args: ["track:1"])
+    tap("clip")
+    expectCall("plumaMusic.openClip")
+    tap("closePlayer")
+    expectCall("plumaMusic.back")
+}
+
+test "the words and the queue take turns beside the cover" {
+    expect(!element("panel").exists)
+    tap("pane-lyrics")
+    expect(state("pane") == "lyrics" && element("words").exists)
+    tap("pane-queue")
+    expect(state("pane") == "queue" && element("queued-k0").visible)
+    tap("pane-queue")
+    expect(state("pane") == "")
+}
+
+test "a queue of the section is the person's to change" {
+    scenario("queue")
+    tap("queued-k2")
+    expectCall("plumaMusic.queued", args: ["play", "k2"])
+    move("queued-k0", to: 2)
+    expectCall("plumaMusic.moveQueued", args: [0, 2])
+    handle("queueMenu", args: ["k1"])
+    handle("queuePicked", args: ["remove"])
+    expectCall("plumaMusic.queued", args: ["remove", "k1"])
+    tap("alike")
+    expectCall("plumaMusic.control", args: ["alike"])
+}
+
+test "a music file of a chat has no heart, no clip and nothing to send by the section" {
+    scenario("chatFile")
+    expect(!element("heart").exists && !element("clip").exists && !element("forward").exists && !element("download").exists)
+    expect(element("queueEmpty").visible && !element("alike").exists)
+}
+
+test "a track without words says so" {
+    scenario("noWords")
+    expect(element("noWords").visible)
+}
+
+test "the clip that is being prepared says so" {
+    scenario("clip")
+    expect(element("clipPreparing").visible)
+}

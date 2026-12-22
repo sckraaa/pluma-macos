@@ -1,0 +1,1080 @@
+{
+ "width": 340,
+ "height": 900,
+ "libraries": {
+  "plumaMusic.home": {
+   "value": {
+    "state": "ready",
+    "picks": [
+     {
+      "key": "mix:mix_deeper",
+      "caption": "Made for you",
+      "title": "Deeper",
+      "subtitle": "Ледокол, Берега, Мята",
+      "covers": [
+       "a",
+       "b",
+       "c"
+      ],
+      "colors": [
+       "#1fb86a",
+       "#6bd66b",
+       "#c6f432"
+      ],
+      "canSave": false,
+      "saved": false
+     },
+     {
+      "key": "album:7",
+      "caption": "New release",
+      "title": "Этажи и лестницы",
+      "subtitle": "Берега",
+      "covers": [
+       "a"
+      ],
+      "colors": [
+       "#4b5bff",
+       "#6e8bff",
+       "#a7b8ff"
+      ],
+      "canSave": true,
+      "saved": false
+     },
+     {
+      "key": "album:8",
+      "caption": "Listen again",
+      "title": "Paper Moons",
+      "subtitle": "The Lanterns",
+      "covers": [
+       "a"
+      ],
+      "colors": [
+       "#ff9f0a",
+       "#ffc53d",
+       "#ffe58a"
+      ],
+      "canSave": true,
+      "saved": true
+     }
+    ],
+    "credit": "",
+    "shelves": [
+     {
+      "id": "recent",
+      "kind": "cards",
+      "title": "Recently played",
+      "key": "",
+      "cards": [
+       {
+        "key": "album:0",
+        "title": "Северный ветер",
+        "subtitle": "Ледокол",
+        "detail": "",
+        "cover": "",
+        "icon": "album",
+        "round": false,
+        "colors": null
+       },
+       {
+        "key": "album:1",
+        "title": "Glass Rivers",
+        "subtitle": "Nova Harbor",
+        "detail": "",
+        "cover": "",
+        "icon": "album",
+        "round": false,
+        "colors": null
+       },
+       {
+        "key": "album:2",
+        "title": "Полночный трамвай",
+        "subtitle": "Ария ночи",
+        "detail": "",
+        "cover": "",
+        "icon": "album",
+        "round": false,
+        "colors": null
+       },
+       {
+        "key": "album:3",
+        "title": "Paper Moons",
+        "subtitle": "The Lanterns",
+        "detail": "",
+        "cover": "",
+        "icon": "album",
+        "round": false,
+        "colors": null
+       },
+       {
+        "key": "album:4",
+        "title": "Дальше всех",
+        "subtitle": "Ледокол",
+        "detail": "",
+        "cover": "",
+        "icon": "album",
+        "round": false,
+        "colors": null
+       },
+       {
+        "key": "album:5",
+        "title": "Slow Static",
+        "subtitle": "Mira Vale",
+        "detail": "",
+        "cover": "",
+        "icon": "album",
+        "round": false,
+        "colors": null
+       }
+      ],
+      "height": 180,
+      "tracks": [],
+      "list": ""
+     },
+     {
+      "id": "mixes",
+      "kind": "cards",
+      "title": "Made for you",
+      "key": "",
+      "cards": [
+       {
+        "key": "mix:g0",
+        "title": "Rock mix",
+        "subtitle": "Ледокол",
+        "detail": "",
+        "cover": "",
+        "icon": "note",
+        "round": false,
+        "colors": [
+         "#ff453a",
+         "#ff7a59",
+         "#ffb199"
+        ]
+       },
+       {
+        "key": "mix:g1",
+        "title": "Indie mix",
+        "subtitle": "Nova Harbor",
+        "detail": "",
+        "cover": "",
+        "icon": "note",
+        "round": false,
+        "colors": [
+         "#1fb86a",
+         "#6bd66b",
+         "#c6f432"
+        ]
+       },
+       {
+        "key": "mix:g2",
+        "title": "Pop mix",
+        "subtitle": "Ария ночи",
+        "detail": "",
+        "cover": "",
+        "icon": "note",
+        "round": false,
+        "colors": [
+         "#4b5bff",
+         "#6e8bff",
+         "#a7b8ff"
+        ]
+       },
+       {
+        "key": "mix:g3",
+        "title": "Jazz mix",
+        "subtitle": "The Lanterns",
+        "detail": "",
+        "cover": "",
+        "icon": "note",
+        "round": false,
+        "colors": [
+         "#ff9f0a",
+         "#ffc53d",
+         "#ffe58a"
+        ]
+       }
+      ],
+      "height": 164,
+      "tracks": [],
+      "list": ""
+     },
+     {
+      "id": "stations",
+      "kind": "cards",
+      "title": "Stations for you",
+      "key": "",
+      "cards": [
+       {
+        "key": "station:0",
+        "title": "Ледокол",
+        "subtitle": "Station",
+        "detail": "",
+        "cover": "",
+        "icon": "radio",
+        "round": false,
+        "colors": null
+       },
+       {
+        "key": "station:1",
+        "title": "Nova Harbor",
+        "subtitle": "Station",
+        "detail": "",
+        "cover": "",
+        "icon": "radio",
+        "round": false,
+        "colors": null
+       },
+       {
+        "key": "station:2",
+        "title": "Ария ночи",
+        "subtitle": "Station",
+        "detail": "",
+        "cover": "",
+        "icon": "radio",
+        "round": false,
+        "colors": null
+       },
+       {
+        "key": "station:3",
+        "title": "The Lanterns",
+        "subtitle": "Station",
+        "detail": "",
+        "cover": "",
+        "icon": "radio",
+        "round": false,
+        "colors": null
+       }
+      ],
+      "height": 180,
+      "tracks": [],
+      "list": ""
+     },
+     {
+      "id": "artists",
+      "kind": "cards",
+      "title": "Your artists",
+      "key": "",
+      "cards": [
+       {
+        "key": "artist:0",
+        "title": "Ледокол",
+        "subtitle": "",
+        "detail": "",
+        "cover": "",
+        "icon": "artist",
+        "round": true,
+        "colors": null
+       },
+       {
+        "key": "artist:1",
+        "title": "Nova Harbor",
+        "subtitle": "",
+        "detail": "",
+        "cover": "",
+        "icon": "artist",
+        "round": true,
+        "colors": null
+       },
+       {
+        "key": "artist:2",
+        "title": "Ария ночи",
+        "subtitle": "",
+        "detail": "",
+        "cover": "",
+        "icon": "artist",
+        "round": true,
+        "colors": null
+       },
+       {
+        "key": "artist:3",
+        "title": "The Lanterns",
+        "subtitle": "",
+        "detail": "",
+        "cover": "",
+        "icon": "artist",
+        "round": true,
+        "colors": null
+       },
+       {
+        "key": "artist:4",
+        "title": "Ледокол",
+        "subtitle": "",
+        "detail": "",
+        "cover": "",
+        "icon": "artist",
+        "round": true,
+        "colors": null
+       }
+      ],
+      "height": 134,
+      "tracks": [],
+      "list": ""
+     },
+     {
+      "id": "chart_cis",
+      "kind": "chart",
+      "title": "Top: CIS",
+      "key": "chart:chart_cis",
+      "cards": [],
+      "height": 0,
+      "tracks": [
+       {
+        "id": "1",
+        "key": "track:1",
+        "title": "Северный ветер",
+        "subtitle": "Ледокол",
+        "duration": "2:10",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "2",
+        "key": "track:2",
+        "title": "Glass Rivers",
+        "subtitle": "Nova Harbor",
+        "duration": "3:17",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": true,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "3",
+        "key": "track:3",
+        "title": "Полночный трамвай",
+        "subtitle": "Ария ночи",
+        "duration": "4:24",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "4",
+        "key": "track:4",
+        "title": "Paper Moons",
+        "subtitle": "The Lanterns",
+        "duration": "2:31",
+        "cover": "",
+        "explicit": true,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "5",
+        "key": "track:5",
+        "title": "Дальше всех",
+        "subtitle": "Ледокол",
+        "duration": "3:38",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "6",
+        "key": "track:6",
+        "title": "Slow Static",
+        "subtitle": "Mira Vale",
+        "duration": "4:45",
+        "cover": "",
+        "explicit": false,
+        "unavailable": true,
+        "saved": true,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "7",
+        "key": "track:7",
+        "title": "Город на воде",
+        "subtitle": "Берега",
+        "duration": "2:52",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "8",
+        "key": "track:8",
+        "title": "Halogen",
+        "subtitle": "Nova Harbor",
+        "duration": "3:59",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "9",
+        "key": "track:9",
+        "title": "Тише",
+        "subtitle": "Мята",
+        "duration": "4:16",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "10",
+        "key": "track:10",
+        "title": "Afterglow",
+        "subtitle": "The Lanterns",
+        "duration": "2:23",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": true,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "11",
+        "key": "track:11",
+        "title": "Сквозняк",
+        "subtitle": "Берега",
+        "duration": "3:30",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "12",
+        "key": "track:12",
+        "title": "Origami",
+        "subtitle": "Mira Vale",
+        "duration": "4:37",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       }
+      ],
+      "list": "home:chart_cis"
+     },
+     {
+      "id": "chart_world",
+      "kind": "chart",
+      "title": "Top: World",
+      "key": "chart:chart_world",
+      "cards": [],
+      "height": 0,
+      "tracks": [
+       {
+        "id": "13",
+        "key": "track:13",
+        "title": "Северный ветер",
+        "subtitle": "Ледокол",
+        "duration": "2:44",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "14",
+        "key": "track:14",
+        "title": "Glass Rivers",
+        "subtitle": "Nova Harbor",
+        "duration": "3:51",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": true,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "15",
+        "key": "track:15",
+        "title": "Полночный трамвай",
+        "subtitle": "Ария ночи",
+        "duration": "4:58",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "16",
+        "key": "track:16",
+        "title": "Paper Moons",
+        "subtitle": "The Lanterns",
+        "duration": "2:15",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "17",
+        "key": "track:17",
+        "title": "Дальше всех",
+        "subtitle": "Ледокол",
+        "duration": "3:22",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "18",
+        "key": "track:18",
+        "title": "Slow Static",
+        "subtitle": "Mira Vale",
+        "duration": "4:29",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": true,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "19",
+        "key": "track:19",
+        "title": "Город на воде",
+        "subtitle": "Берега",
+        "duration": "2:36",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "20",
+        "key": "track:20",
+        "title": "Halogen",
+        "subtitle": "Nova Harbor",
+        "duration": "3:43",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "21",
+        "key": "track:21",
+        "title": "Тише",
+        "subtitle": "Мята",
+        "duration": "4:50",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "22",
+        "key": "track:22",
+        "title": "Afterglow",
+        "subtitle": "The Lanterns",
+        "duration": "2:57",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": true,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "23",
+        "key": "track:23",
+        "title": "Сквозняк",
+        "subtitle": "Берега",
+        "duration": "3:14",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "24",
+        "key": "track:24",
+        "title": "Origami",
+        "subtitle": "Mira Vale",
+        "duration": "4:21",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       }
+      ],
+      "list": "home:chart_world"
+     }
+    ]
+   }
+  },
+  "plumaMusic.library": {
+   "value": {
+    "state": "ready",
+    "items": [
+     {
+      "key": "album:0",
+      "title": "Северный ветер",
+      "subtitle": "Ледокол",
+      "detail": "",
+      "cover": "",
+      "icon": "album",
+      "round": false,
+      "colors": null
+     },
+     {
+      "key": "album:1",
+      "title": "Glass Rivers",
+      "subtitle": "Nova Harbor",
+      "detail": "",
+      "cover": "",
+      "icon": "album",
+      "round": false,
+      "colors": null
+     },
+     {
+      "key": "album:2",
+      "title": "Полночный трамвай",
+      "subtitle": "Ария ночи",
+      "detail": "",
+      "cover": "",
+      "icon": "album",
+      "round": false,
+      "colors": null
+     },
+     {
+      "key": "album:3",
+      "title": "Paper Moons",
+      "subtitle": "The Lanterns",
+      "detail": "",
+      "cover": "",
+      "icon": "album",
+      "round": false,
+      "colors": null
+     },
+     {
+      "key": "album:4",
+      "title": "Дальше всех",
+      "subtitle": "Ледокол",
+      "detail": "",
+      "cover": "",
+      "icon": "album",
+      "round": false,
+      "colors": null
+     },
+     {
+      "key": "album:5",
+      "title": "Slow Static",
+      "subtitle": "Mira Vale",
+      "detail": "",
+      "cover": "",
+      "icon": "album",
+      "round": false,
+      "colors": null
+     },
+     {
+      "key": "album:6",
+      "title": "Город на воде",
+      "subtitle": "Берега",
+      "detail": "",
+      "cover": "",
+      "icon": "album",
+      "round": false,
+      "colors": null
+     }
+    ]
+   }
+  },
+  "plumaMusic.search": {
+   "value": {
+    "state": "idle",
+    "top": [],
+    "tracks": [],
+    "cards": [],
+    "hasMore": false
+   }
+  },
+  "plumaMusic.suggestions": {
+   "value": [
+    "ледокол",
+    "ледокол северный ветер",
+    "лед и пламя"
+   ]
+  },
+  "plumaMusic.recentSearches": {
+   "value": [
+    "ледокол",
+    "glass rivers",
+    "берега"
+   ]
+  },
+  "plumaMusic.playback": {
+   "value": {
+    "track": "2",
+    "phase": "playing"
+   }
+  },
+  "plumaMusic.starting": {
+   "value": ""
+  },
+  "plumaMusic.profile": {
+   "value": {
+    "avatar": ""
+   }
+  },
+  "plumaMusic.downloads": {
+   "value": {
+    "track:1": {
+     "state": "ready",
+     "share": 0,
+     "text": "Downloaded"
+    },
+    "track:2": {
+     "state": "loading",
+     "share": 0.4,
+     "text": "Downloading"
+    },
+    "album:3": {
+     "state": "loading",
+     "share": 0.4,
+     "text": "Downloading"
+    }
+   }
+  }
+ },
+ "scenarios": {
+  "default": {},
+  "tall": {
+   "height": 2000
+  },
+  "wide": {
+   "width": 880,
+   "height": 820,
+   "state": {
+    "wide": true
+   }
+  },
+  "loading": {
+   "libraries": {
+    "plumaMusic.home": {
+     "value": {
+      "state": "loading",
+      "picks": [],
+      "shelves": [],
+      "credit": ""
+     }
+    }
+   }
+  },
+  "failed": {
+   "libraries": {
+    "plumaMusic.home": {
+     "value": {
+      "state": "failed",
+      "picks": [],
+      "shelves": [],
+      "credit": ""
+     }
+    }
+   }
+  },
+  "library": {
+   "state": {
+    "tab": 1
+   }
+  },
+  "libraryEmpty": {
+   "state": {
+    "tab": 1
+   },
+   "libraries": {
+    "plumaMusic.library": {
+     "value": {
+      "state": "ready",
+      "items": []
+     }
+    }
+   }
+  },
+  "typing": {
+   "state": {
+    "query": "лед",
+    "searchFocused": true
+   }
+  },
+  "recent": {
+   "state": {
+    "searchFocused": true
+   }
+  },
+  "results": {
+   "state": {
+    "query": "ледокол",
+    "term": "ледокол"
+   },
+   "libraries": {
+    "plumaMusic.search": {
+     "value": {
+      "state": "ready",
+      "top": [
+       {
+        "key": "artist:1",
+        "title": "Ледокол",
+        "subtitle": "",
+        "detail": "Artist",
+        "cover": "",
+        "icon": "artist",
+        "round": true,
+        "colors": null
+       },
+       {
+        "key": "album:3",
+        "title": "Северный ветер",
+        "subtitle": "",
+        "detail": "Album · Ледокол",
+        "cover": "",
+        "icon": "album",
+        "round": false,
+        "colors": null
+       }
+      ],
+      "tracks": [
+       {
+        "id": "1",
+        "key": "track:1",
+        "title": "Северный ветер",
+        "subtitle": "Ледокол",
+        "duration": "2:10",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "2",
+        "key": "track:2",
+        "title": "Glass Rivers",
+        "subtitle": "Nova Harbor",
+        "duration": "3:17",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": true,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "3",
+        "key": "track:3",
+        "title": "Полночный трамвай",
+        "subtitle": "Ария ночи",
+        "duration": "4:24",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "4",
+        "key": "track:4",
+        "title": "Paper Moons",
+        "subtitle": "The Lanterns",
+        "duration": "2:31",
+        "cover": "",
+        "explicit": true,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "5",
+        "key": "track:5",
+        "title": "Дальше всех",
+        "subtitle": "Ледокол",
+        "duration": "3:38",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "6",
+        "key": "track:6",
+        "title": "Slow Static",
+        "subtitle": "Mira Vale",
+        "duration": "4:45",
+        "cover": "",
+        "explicit": false,
+        "unavailable": true,
+        "saved": true,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "7",
+        "key": "track:7",
+        "title": "Город на воде",
+        "subtitle": "Берега",
+        "duration": "2:52",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "8",
+        "key": "track:8",
+        "title": "Halogen",
+        "subtitle": "Nova Harbor",
+        "duration": "3:59",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "9",
+        "key": "track:9",
+        "title": "Тише",
+        "subtitle": "Мята",
+        "duration": "4:16",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "10",
+        "key": "track:10",
+        "title": "Afterglow",
+        "subtitle": "The Lanterns",
+        "duration": "2:23",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": true,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "11",
+        "key": "track:11",
+        "title": "Сквозняк",
+        "subtitle": "Берега",
+        "duration": "3:30",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "12",
+        "key": "track:12",
+        "title": "Origami",
+        "subtitle": "Mira Vale",
+        "duration": "4:37",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       }
+      ],
+      "cards": [
+       {
+        "key": "playlist:2",
+        "title": "В дорогу",
+        "subtitle": "",
+        "detail": "Playlist",
+        "cover": "",
+        "icon": "playlist",
+        "round": false,
+        "colors": null
+       }
+      ],
+      "hasMore": true
+     }
+    },
+    "plumaMusic.playback": {
+     "value": {
+      "track": "1",
+      "phase": "waiting"
+     }
+    }
+   }
+  },
+  "nothing": {
+   "state": {
+    "query": "qwz",
+    "term": "qwz"
+   },
+   "libraries": {
+    "plumaMusic.search": {
+     "value": {
+      "state": "ready",
+      "top": [],
+      "tracks": [],
+      "cards": [],
+      "hasMore": false
+     }
+    }
+   }
+  },
+  "searchFailed": {
+   "state": {
+    "query": "qwz",
+    "term": "qwz"
+   },
+   "libraries": {
+    "plumaMusic.search": {
+     "value": {
+      "state": "failed",
+      "top": [],
+      "tracks": [],
+      "cards": [],
+      "hasMore": false
+     }
+    }
+   }
+  },
+  "wideLibrary": {
+   "width": 880,
+   "height": 820,
+   "state": {
+    "wide": true,
+    "tab": 1
+   }
+  },
+  "offline": {
+   "libraries": {
+    "plumaMusic.home": {
+     "value": {
+      "state": "failed",
+      "picks": [],
+      "shelves": [],
+      "credit": "",
+      "kept": true
+     }
+    }
+   }
+  }
+ }
+}

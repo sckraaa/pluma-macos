@@ -1,0 +1,280 @@
+import plumaMusic
+import ui
+
+component MusicIcon(name, side = 18, color = "text") {
+    ZStack {
+        if name == "play" { Svg("""<svg viewBox="0 0 24 24"><path d="M7 4.6c0-1.2 1.3-1.9 2.3-1.3l11 7.1c.9.6.9 1.9 0 2.5l-11 7.6c-1 .7-2.3 0-2.3-1.2z" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "pause" { Svg("""<svg viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.5" height="16" rx="1.4" fill="currentColor"/><rect x="14" y="4" width="4.5" height="16" rx="1.4" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "shuffle" { Svg("""<svg viewBox="0 0 24 24"><path d="M3 7h3.4c1.5 0 2.8.7 3.7 1.9l3.8 6.2c.9 1.2 2.2 1.9 3.7 1.9H21M3 17h3.4c1.5 0 2.8-.7 3.7-1.9l.6-1M13.300 9.900l.6-1C14.800 7.700 16.100 7 17.600 7H21M18.300 4.300 21 7l-2.700 2.700M18.300 14.300 21 17l-2.700 2.700" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "heart" { Svg("""<svg viewBox="0 0 24 24"><path d="M12 20.300C6.800 16.500 3 13 3 8.900 3 6.200 5 4.200 7.600 4.200c1.800 0 3.400 1 4.400 2.700 1-1.700 2.600-2.700 4.400-2.700C19 4.200 21 6.200 21 8.900c0 4.100-3.800 7.600-9 11.400z" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "heartFill" { Svg("""<svg viewBox="0 0 24 24"><path d="M12 21C6.200 16.900 2.100 13.200 2.100 8.900 2.100 5.700 4.500 3.300 7.600 3.300c1.700 0 3.300.8 4.400 2.200 1.100-1.400 2.700-2.200 4.400-2.200 3.100 0 5.500 2.400 5.500 5.600 0 4.300-4.100 8-9.900 12.100z" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "more" { Svg("""<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.900" fill="currentColor"/><circle cx="12" cy="12" r="1.900" fill="currentColor"/><circle cx="19" cy="12" r="1.900" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "note" { Svg("""<svg viewBox="0 0 24 24"><path d="M9.200 18.100V6.700c0-.8.5-1.400 1.300-1.600l7.200-1.700c.9-.2 1.700.4 1.700 1.300v10.800c0 1.900-1.500 3.200-3.300 3.200-1.500 0-2.600-.9-2.600-2.300 0-1.500 1.200-2.400 2.700-2.700l1.500-.3V8.300l-6.700 1.600v9.200c0 1.900-1.500 3.200-3.300 3.200-1.500 0-2.600-.9-2.600-2.300 0-1.500 1.200-2.400 2.600-2.600z" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "playlist" { Svg("""<svg viewBox="0 0 24 24"><path d="M3 6h10M3 11h8M3 16h6" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round"/><path d="M15.400 17.200V6.100c0-.5.3-.9.8-1l3.300-.8c.6-.1 1.100.3 1.100.9v2.100c0 .5-.3.9-.8 1l-2.500.6v8.700c0 1.600-1.200 2.700-2.700 2.700-1.200 0-2.100-.7-2.100-1.900 0-1.200.9-1.900 2.100-2.100z" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "artist" { Svg("""<svg viewBox="0 0 24 24"><circle cx="15.800" cy="8.200" r="4.700" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M12 5.700 4.300 17.100c-.4.6-.3 1.400.2 1.900l.5.5c.5.5 1.300.6 1.900.2L18.300 12" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "album" { Svg("""<svg viewBox="0 0 24 24"><rect x="4" y="8.500" width="16" height="12" rx="2.500" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M6 5.800h12M8 3.200h8" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "history" { Svg("""<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.800" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M12 7v5.200H8.400" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "plus" { Svg("""<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "home" { Svg("""<svg viewBox="0 0 24 24"><path d="M4 10.800 12 4l8 6.800V18.500a1.800 1.800 0 0 1-1.800 1.800H14.500v-5.300h-5v5.300H5.800A1.800 1.800 0 0 1 4 18.500z" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "library" { Svg("""<svg viewBox="0 0 24 24"><path d="M6.500 3.800h11" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/><rect x="4" y="7" width="16" height="13.500" rx="2.800" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M11.300 16.200v-5.700l3.700-.9v5.400" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="16.200" r="1.500" fill="currentColor"/><circle cx="13.700" cy="15.200" r="1.500" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "chevron" { Svg("""<svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "radio" { Svg("""<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.200" fill="currentColor"/><path d="M8.200 15.800a5.400 5.400 0 0 1 0-7.600M15.800 8.200a5.400 5.400 0 0 1 0 7.600M5.300 18.700a9.500 9.500 0 0 1 0-13.400M18.700 5.300a9.500 9.500 0 0 1 0 13.400" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "search" { Svg("""<svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500" fill="none" stroke="currentColor" stroke-width="1.900"/><path d="m15.500 15.500 5 5" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "back" { Svg("""<svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "down" { Svg("""<svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "next" { Svg("""<svg viewBox="0 0 24 24"><path d="M3.500 6.300c0-1.100 1.200-1.800 2.200-1.200l7.300 4.800V6.300c0-1.100 1.200-1.800 2.200-1.200l7.400 5.100c1.200.8 1.200 2.600 0 3.400l-7.400 5.100c-1 .6-2.200-.1-2.200-1.200v-3.600l-7.300 4.800c-1 .6-2.200-.1-2.200-1.200z" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "previous" { Svg("""<svg viewBox="0 0 24 24"><path d="M20.500 6.300c0-1.100-1.200-1.800-2.200-1.200L11 9.900V6.300c0-1.100-1.200-1.800-2.200-1.200l-7.400 5.100c-1.200.8-1.200 2.600 0 3.400l7.400 5.100c1 .6 2.200-.1 2.200-1.200v-3.600l7.300 4.800c1 .6 2.200-.1 2.200-1.200z" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "repeat" { Svg("""<svg viewBox="0 0 24 24"><path d="M4 11V9.500A3.500 3.500 0 0 1 7.500 6H19M16 3l3 3-3 3M20 13v1.500a3.500 3.500 0 0 1-3.500 3.500H5M8 21l-3-3 3-3" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "alike" { Svg("""<svg viewBox="0 0 24 24"><path d="M7 8.200c-2.300 0-4 1.700-4 3.800s1.700 3.800 4 3.800c4.200 0 5.800-7.600 10-7.600 2.300 0 4 1.700 4 3.800s-1.700 3.800-4 3.800c-4.200 0-5.800-7.600-10-7.600z" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "words" { Svg("""<svg viewBox="0 0 24 24"><path d="M5 4.500h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-4.500 3.500V17.500H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 9.500h8M8 13h5" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "list" { Svg("""<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4.500" cy="6" r="1.300" fill="currentColor"/><circle cx="4.500" cy="12" r="1.300" fill="currentColor"/><circle cx="4.500" cy="18" r="1.300" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "clip" { Svg("""<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 9.300v5.400c0 .5.500.8.900.500l4.200-2.700c.4-.2.400-.8 0-1l-4.200-2.700c-.4-.3-.9 0-.9.500z" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "forward" { Svg("""<svg viewBox="0 0 24 24"><path d="M13.200 5.300c0-1 1.200-1.600 2-.9l6.900 6.400c.7.600.7 1.700 0 2.300l-6.900 6.400c-.8.700-2 .1-2-.9v-3.100c-4.900 0-8 1.400-10.300 4.200-.4.500-1.200.2-1.100-.5C2.800 13.400 6.800 9.200 13.200 8.500z" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "download" { Svg("""<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 7.500v8M8.500 12.500l3.500 3.500 3.500-3.500" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "downloaded" { Svg("""<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 0 0 0-19zm.9 5v6.300l2-2a.9.900 0 0 1 1.300 1.300l-3.500 3.500a1 1 0 0 1-1.400 0l-3.500-3.500a.9.900 0 0 1 1.300-1.300l2 2V7.500a.9.900 0 0 1 1.800 0z" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "failed" { Svg("""<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 0 0 0-19zM12 7a1 1 0 0 1 1 1v4.500a1 1 0 0 1-2 0V8a1 1 0 0 1 1-1zm0 7.800a1.200 1.200 0 1 1 0 2.400 1.200 1.200 0 0 1 0-2.400z" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "volumeLow" { Svg("""<svg viewBox="0 0 24 24"><path d="M4 9.500h2.700l4.300-3.700c.6-.5 1.500-.1 1.500.7v11c0 .8-.9 1.200-1.500.7l-4.300-3.700H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "volumeHigh" { Svg("""<svg viewBox="0 0 24 24"><path d="M4 9.500h2.700l4.300-3.700c.6-.5 1.500-.1 1.500.7v11c0 .8-.9 1.200-1.500.7l-4.300-3.700H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z" fill="currentColor"/><path d="M15.500 9.200a4 4 0 0 1 0 5.600M18 6.800a7.500 7.500 0 0 1 0 10.400" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "close" { Svg("""<svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+    }.frame(width: side, height: side).accessibility("", role: "none")
+}
+
+component MusicPaint(colors, width, height, radius = 0) {
+    ZStack(alignment: .topLeading) {
+        Rect().gradient(colors: [colors[0], colors[1]], start: [0, 0], end: [1, 1]).frame(width: width, height: height)
+        Rect().gradient(type: "radial", colors: [colors[2] + "@0.95", colors[2] + "@0"], center: [0.5, 0.5]).frame(width: width, height: width).offset(x: width * 0.42, y: 0 - width * 0.42)
+        for i in range(3) key i {
+            let d = height * (0.62 + i * 0.32)
+            Circle().border("#ffffff", 1, opacity: 0.26 - i * 0.07).frame(width: d, height: d).offset(x: width * 0.72 - d / 2, y: height * 0.72 - d / 2)
+        }
+    }.frame(width: width, height: height).cornerRadius(radius, curve: "continuous").clip()
+}
+
+// `turned`: the cover is drawn at an angle. A picture has no smooth edges of its own, so it goes under the clip of its
+// box, whose edges are smooth.
+component MusicCover(source, side, radius = 6, round = false, icon = "note", colors = nil, turned = false) {
+    let corner = round ? side / 2 : radius
+    let bleed = turned ? 2 : 0
+    ZStack {
+        if colors != nil {
+            MusicPaint(colors: colors, width: side, height: side, radius: corner)
+        } else {
+            Rect().background(.surface).cornerRadius(corner).frame(width: side, height: side)
+            if source == "" { MusicIcon(name: icon, side: floor(side * 0.45), color: "grayIcon") }
+        }
+        if source != "" { Image(source).contentMode("fill").frame(width: side + bleed, height: side + bleed).cornerRadius(turned ? 0 : corner) }
+        Rect().border(.text, 1, opacity: 0.08).cornerRadius(corner).frame(width: side, height: side)
+    }.frame(width: side, height: side).cornerRadius(corner).clip().accessibility("", role: "none")
+}
+
+component MusicBars(active) {
+    HStack(spacing: 2, alignment: .bottom) {
+        for bar in range(3) key bar {
+            Rect().fill("#ffffff").cornerRadius(1).frame(width: 3, height: 12).anchor(x: 0.5, y: 1)
+                .keyframes(scaleY: active ? [0.3, 1] : [0.3, 0.3], duration: [0.37, 0.29, 0.46][bar], repeat: active, autoreverse: true, curve: "easeInOut")
+        }
+    }.frame(height: 12)
+}
+
+component MusicDownload(status, side = 16) {
+    if status != nil {
+        ZStack {
+            if status.state == "loading" || status.state == "waiting" {
+                RadialProgress("fetching", progress: status.share, lineWidth: 2, twist: true).background("clear").color(.accent).frame(width: side, height: side)
+            } else {
+                MusicIcon(name: status.state == "failed" ? "failed" : "downloaded", side: side, color: status.state == "failed" ? "red" : "accent")
+            }
+        }.frame(width: side, height: side).accessibility(status.text, role: "staticText")
+    }
+}
+
+component MusicTrackCover(row, playback, scope) {
+    let current = playback.track == row.id
+    ZStack {
+        MusicCover(source: row.cover, side: 40)
+        if current {
+            Rect().fill("#000000@0.5").cornerRadius(6).frame(width: 40, height: 40)
+            if playback.phase == "waiting" {
+                Spinner().color("#ffffff").frame(width: 18, height: 18).id("waiting-" + scope + row.id)
+            } else {
+                MusicBars(active: playback.phase == "playing")
+            }
+        }
+    }.frame(width: 40, height: 40)
+}
+
+component MusicExplicit() {
+    ZStack { Text("E").font(size: 9, weight: .bold).color(.background) }.frame(width: 13, height: 13).background(.grayIcon).cornerRadius(3)
+}
+
+component MusicTrackRow(row, list, playback, number = 0, inset = 14, separator = true, downloads = nil, width = 0, album = true) {
+    let current = playback.track == row.id
+    let scope = list == "search" ? "found-" : ""
+    let status = downloads ? downloads[row.key] : nil
+    let note = row.unavailable && !(status && status.state == "ready") ? l10n("Pluma.Music.TrackUnavailable") : (current && playback.phase == "waiting" ? l10n("Pluma.Music.Preparing") : (status && status.state == "failed" ? status.text : ""))
+    let columns = width >= 700
+    VStack(spacing: 0) {
+        HStack(spacing: 10) {
+            if number > 0 {
+                Text(str(number)).font(size: 13, weight: .medium).color(.secondary).textAlign(.center).lineLimit(1).frame(width: 22)
+            }
+            MusicTrackCover(row: row, playback: playback, scope: scope)
+            if columns {
+                HStack(spacing: 5) {
+                    Text(row.title).font(size: 13, weight: .medium).color(current ? "accent" : "text").lineLimit(1)
+                    if row.explicit { MusicExplicit() }
+                    Spacer()
+                }.grow(5)
+                HStack(spacing: 0) { Text(note != "" ? note : row.subtitle).font(size: 13).color(.secondary).lineLimit(1); Spacer() }.grow(4)
+                if album { HStack(spacing: 0) { Text(row.album).font(size: 13).color(.secondary).lineLimit(1); Spacer() }.grow(4) }
+            } else {
+                VStack(spacing: 2, alignment: .leading) {
+                    HStack(spacing: 5) {
+                        Text(row.title).font(size: 13, weight: .medium).color(current ? "accent" : "text").lineLimit(1)
+                        if row.explicit { MusicExplicit() }
+                    }
+                    Text(note != "" ? note : row.subtitle).font(size: 12).color(.secondary).lineLimit(1)
+                }.grow()
+            }
+            if columns { ZStack { MusicDownload(status: status) }.frame(width: 16, height: 16) } else { MusicDownload(status: status) }
+            ImageHeart(saved: row.saved, key: row.key, scope: scope)
+            Text(row.duration).font(size: 12).monospaced("digits").color(.secondary).lineLimit(1).textAlign(.trailing).frame(minWidth: 34)
+            if columns {
+                ZStack { MusicIcon(name: "more", side: 16, color: "grayIcon") }.frame(width: 26, height: 26).tapOnPress().id("rowMore-" + scope + row.key)
+                    .accessibility(l10n("VoiceOver.Common.More"), role: "button").onTap { emit("itemMenu", row.key, list) }
+            }
+        }.padding(h: inset).frame(height: 51).fillWidth().opacity(row.unavailable && !(status && status.state == "ready") ? 0.45 : 1)
+        if separator { Divider().padding(leading: inset + 50 + (number > 0 ? 32 : 0), trailing: columns ? inset : 0) }
+    }.fillWidth().hoverColor("text@0.04").pressColor("text@0.08").id("row-" + scope + row.key)
+        .accessibility(row.title + (row.explicit ? ", " + l10n("Pluma.Music.Explicit") : ""), role: "button", value: (current ? l10n(playback.phase == "waiting" ? "Pluma.Music.Preparing" : "VoiceOver.Common.Selected") + ", " : "") + (row.unavailable ? l10n("Pluma.Music.TrackUnavailable") : row.subtitle))
+        .onTap { plumaMusic.play(row.key, list) }
+        .onMenu { emit("itemMenu", row.key, list) }
+}
+
+component ImageHeart(saved, key, color = "grayIcon", active = "accent", side = 16, scope = "") {
+    ZStack { MusicIcon(name: saved ? "heartFill" : "heart", side: side, color: saved ? active : color) }.frame(width: side + 10, height: side + 10)
+        .pressScale(1.1).id("heart-" + scope + key).accessibility(l10n(saved ? "Pluma.Music.RemoveFromLibrary" : "Pluma.Music.AddToLibrary"), role: "button", value: saved ? l10n("VoiceOver.Common.Selected") : "")
+        .onTap { plumaMusic.toggleSaved(key) }
+}
+
+component MusicCard(card, side = 132, busy = false) {
+    VStack(spacing: 0, alignment: card.round ? .center : .leading) {
+        ZStack {
+            MusicCover(source: card.cover, side: side, radius: 10, round: card.round, icon: card.icon, colors: card.colors)
+            if card.colors != nil {
+                VStack(spacing: 0, alignment: .leading) {
+                    Spacer()
+                    Text(card.title).font(size: 16, weight: .bold).color("#ffffff").lineLimit(2).padding(12)
+                }.frame(width: side, height: side)
+            }
+            if busy {
+                ZStack { Spinner().color("#ffffff").frame(width: 22, height: 22) }.frame(width: side, height: side).background("#000000@0.4").cornerRadius(card.round ? side / 2 : 10)
+            }
+        }.frame(width: side, height: side)
+        if card.colors == nil {
+            Text(card.title).font(size: 13, weight: .medium).color(.text).lineLimit(1).textAlign(card.round ? .center : .leading).margin(top: 7)
+        }
+        if card.subtitle != "" {
+            Text(card.subtitle).font(size: 12).color(.secondary).lineLimit(1).textAlign(card.round ? .center : .leading).margin(top: card.colors == nil ? 2 : 7)
+        }
+    }.frame(width: side).pressOpacity(0.75).id("card-" + card.key)
+        .accessibility(card.title, role: "button", value: card.subtitle)
+        .onTap { plumaMusic.open(card.key) }
+        .onMenu { emit("itemMenu", card.key, "") }
+}
+
+component MusicHero(card, width = 268, height = 168) {
+    let ink = "#000000"
+    let single = count(card.covers) == 1
+    let side = floor(height * (single ? 0.58 : 0.45))
+    let fan = count(card.covers) == 0 ? 0 : (single ? side + 26 : side + 62)
+    ZStack(alignment: .topLeading) {
+        MusicPaint(colors: card.colors, width: width, height: height)
+        for cover, i in slice(card.covers, 0, 3) key i {
+            ZStack { MusicCover(source: cover, side: side, radius: single ? 12 : 10, turned: true) }.frame(width: side, height: side).cornerRadius(single ? 12 : 10)
+                .rotation(single ? 5 : (i - 1) * 10 + 3).shadow(color: .black, radius: 10, y: 5, opacity: 0.3)
+                .offset(x: single ? width - side - 16 : width - fan + 14 + i * 20, y: single ? 18 : (i == 1 ? 20 : 28)).zIndex(i == 1 ? 2 : 1)
+        }
+        VStack(spacing: 0, alignment: .leading) {
+            Text(upper(card.caption)).font(size: 10, weight: .bold).color(ink, opacity: 0.55).lineLimit(1)
+            Text(card.title).font(size: height > 180 ? 22 : 19, weight: .bold).color(ink, opacity: 0.86).lineLimit(2).margin(top: 3)
+            Text(card.subtitle).font(size: 12).color(ink, opacity: 0.62).lineLimit(2).margin(top: 2)
+            Spacer()
+            HStack(spacing: 12) {
+                ZStack { MusicIcon(name: "play", side: 17, color: "#ffffff") }.frame(width: 42, height: 42).background("#000000@0.84").cornerRadius(21)
+                    .pressScale(1.05).id("play-" + card.key).accessibility(l10n("Pluma.Music.Listen"), role: "button").onTap { plumaMusic.playAll(card.key) }
+                if card.canSave { ImageHeart(saved: card.saved, key: card.key, color: "#000000@0.8", active: "#000000@0.8", side: 19) }
+                ZStack { MusicIcon(name: "more", side: 19, color: "#000000@0.8") }.frame(width: 28, height: 28)
+                    .tapOnPress().id("more-" + card.key).accessibility(l10n("VoiceOver.Common.More"), role: "button").onTap { emit("itemMenu", card.key, "") }
+            }
+        }.padding(leading: 16, top: 16, bottom: 16).frame(width: width - fan - 6, height: height).id("heroText-" + card.key)
+    }.frame(width: width, height: height).cornerRadius(20, curve: "continuous").clip().id("hero-" + card.key)
+        .accessibility(card.title, role: "button", value: card.caption + ", " + card.subtitle)
+        .onTap { plumaMusic.open(card.key) }.onMenu { emit("itemMenu", card.key, "") }
+}
+
+component MusicShelfTitle(title, key = "", inset = 14, big = false) {
+    HStack(spacing: 4) {
+        Text(title).font(size: big ? 20 : 17, weight: .bold).color(.text).lineLimit(1).accessibility(title, role: "header")
+        if key != "" { MusicIcon(name: "chevron", side: 13, color: "secondary") }
+        Spacer()
+    }.padding(h: inset, top: 22, bottom: 10).fillWidth().id("shelf-" + title).disabled(key == "").onTap { if key != "" { plumaMusic.open(key) } }
+}
+
+component MusicNotice(title, text, retry = false) {
+    VStack(spacing: 0, alignment: .center) {
+        Spacer()
+        if title != "" { Text(title).font(size: 15, weight: .medium).color(.text).textAlign(.center).id("noticeTitle") }
+        if text != "" { Text(text).font(size: 13).color(.secondary).textAlign(.center).margin(top: 6).id("noticeText") }
+        if retry {
+            TextButton(title: l10n("Pluma.Music.Retry"), size: 14, weight: "medium", padH: 12, padV: 8, scale: 1.03).id("retry").onTap { emit("retry") }.margin(top: 10)
+        }
+        Spacer()
+    }.padding(h: 32, v: 24).fillWidth().fillHeight()
+}
+
+component MusicLoadingRows(rows = 8, inset = 14) {
+    VStack(spacing: 0) {
+        for i in range(rows) key i {
+            HStack(spacing: 10) {
+                ShimmerBlock(radius: 6).frame(width: 40, height: 40)
+                VStack(spacing: 7, alignment: .leading) {
+                    ShimmerBlock(radius: 5).frame(width: 150 - (i % 3) * 24, height: 10)
+                    ShimmerBlock(radius: 5).frame(width: 96, height: 9)
+                }
+                Spacer()
+            }.padding(h: inset).frame(height: 52).fillWidth()
+        }
+        Spacer()
+    }.fillWidth().accessibility(l10n("VoiceOver.Common.Loading"), role: "staticText").id("loading")
+}
+
+component MusicButton(title, icon, id, filled = false) {
+    HStack(spacing: 7) {
+        Spacer()
+        MusicIcon(name: icon, side: 15, color: filled ? "accentText" : "accent")
+        Text(title).font(size: 13, weight: .medium).color(filled ? "accentText" : "accent").lineLimit(1)
+        Spacer()
+    }.frame(height: 36).background(filled ? "accent" : "text@0.07").cornerRadius(10, curve: "continuous").pressScale(1.02).id(id)
+        .accessibility(title, role: "button")
+}
+
+component MusicRoundButton(icon, id, label, side = 34, glyph = 18, color = "text", fill = "text@0.07") {
+    ZStack { MusicIcon(name: icon, side: glyph, color: color) }.frame(width: side, height: side).background(fill).cornerRadius(side / 2)
+        .hoverColor("text@0.06").pressScale(1.05).id(id).accessibility(label, role: "button")
+}
+
+component CardRow(card, inset = 14) {
+    VStack(spacing: 0) {
+        HStack(spacing: 10) {
+            MusicCover(source: card.cover, side: 40, round: card.round, icon: card.icon, colors: card.colors)
+            VStack(spacing: 2, alignment: .leading) {
+                Text(card.title).font(size: 13, weight: .medium).color(.text).lineLimit(1)
+                Text(card.detail).font(size: 12).color(.secondary).lineLimit(1)
+            }.grow()
+            MusicIcon(name: "chevron", side: 13, color: "grayIcon")
+        }.padding(h: inset).frame(height: 51).fillWidth()
+        Divider().padding(leading: inset + 50)
+    }.hoverColor("text@0.04").pressColor("text@0.08").id("row-" + card.key).accessibility(card.title, role: "button", value: card.detail)
+        .onTap { plumaMusic.open(card.key) }.onMenu { emit("itemMenu", card.key, "") }
+}

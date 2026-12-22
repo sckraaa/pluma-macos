@@ -2,6 +2,8 @@
 import pathlib
 import re
 
+import music_schema
+
 
 class PatchError(Exception):
     pass
@@ -72,6 +74,7 @@ class Config:
             self.site = app["PLUMA_SITE"].rstrip("/")
             # Empty in development builds; area_identity checks it.
             self.sparkle_public_key = app["PLUMA_SPARKLE_PUBLIC_KEY"]
+            music = app["PLUMA_MUSIC"]
         except (KeyError, ValueError) as e:
             raise PatchError(f"config/app.env: {e}") from None
         if not re.fullmatch(r"[0-9a-f]{32}", self.api_hash):
@@ -80,3 +83,13 @@ class Config:
             raise PatchError("config/app.env: PLUMA_SITE is not https://<host>")
         self.site_host = self.site[len("https://"):]
         self.target = target
+        # The Music capability (task 143 of the server repository): the version
+        # of pluma_music the app declares, 0 for none. "dev" until the app shows
+        # the section's messages: a build for a real server does not declare it.
+        if music not in ("dev", "release"):
+            raise PatchError(f"config/app.env: PLUMA_MUSIC {music!r}: \"dev\" (only builds for the development server) or \"release\"")
+        try:
+            version = music_schema.own()[0]
+        except music_schema.SchemaError as e:
+            raise PatchError(str(e)) from None
+        self.music_version = version if music == "release" or target == "dev" else 0

@@ -1,0 +1,156 @@
+{
+ "width": 850,
+ "height": 62,
+ "libraries": {
+  "plumaMusic.player": {
+   "value": {
+    "on": true,
+    "key": "track:1",
+    "id": "1",
+    "title": "Северный ветер",
+    "subtitle": "Ледокол",
+    "cover": "",
+    "small": "",
+    "saved": true,
+    "phase": "playing",
+    "shuffle": false,
+    "repeat": "none",
+    "alike": true,
+    "steps": true,
+    "clip": true,
+    "preparingClip": false,
+    "volume": 0.7,
+    "editable": true
+   }
+  },
+  "plumaMusic.clock": {
+   "value": {
+    "value": 0.28,
+    "run": null,
+    "time": "1:12",
+    "left": "-3:04"
+   }
+  },
+  "plumaMusic.queue": {
+   "value": {
+    "items": [
+     {
+      "key": "k0",
+      "title": "Glass Rivers",
+      "subtitle": "Nova Harbor",
+      "cover": ""
+     },
+     {
+      "key": "k1",
+      "title": "Полночный трамвай",
+      "subtitle": "Ария ночи",
+      "cover": ""
+     },
+     {
+      "key": "k2",
+      "title": "Paper Moons",
+      "subtitle": "The Lanterns",
+      "cover": ""
+     },
+     {
+      "key": "k3",
+      "title": "Берега",
+      "subtitle": "Северный ветер",
+      "cover": ""
+     },
+     {
+      "key": "k4",
+      "title": "Low Tide",
+      "subtitle": "Nova Harbor",
+      "cover": ""
+     },
+     {
+      "key": "k5",
+      "title": "Огни порта",
+      "subtitle": "Ледокол",
+      "cover": ""
+     }
+    ],
+    "random": false
+   }
+  },
+  "plumaMusic.lyrics": {
+   "value": {
+    "state": "ready",
+    "synced": true,
+    "lines": [
+     "Строка текста 1",
+     "Строка текста 2",
+     "Строка текста 3",
+     "Строка текста 4",
+     "Строка текста 5",
+     "Строка текста 6",
+     "Строка текста 7",
+     "Строка текста 8",
+     "Строка текста 9",
+     "Строка текста 10",
+     "Строка текста 11",
+     "Строка текста 12",
+     "Строка текста 13",
+     "Строка текста 14",
+     "Строка текста 15",
+     "Строка текста 16",
+     "Строка текста 17",
+     "Строка текста 18",
+     "Строка текста 19",
+     "Строка текста 20",
+     "Строка текста 21",
+     "Строка текста 22",
+     "Строка текста 23",
+     "Строка текста 24"
+    ]
+   }
+  },
+  "plumaMusic.lyricsLine": {
+   "value": 7
+  },
+  "plumaMusic.downloads": {
+   "value": {
+    "track:1": {
+     "state": "ready",
+     "share": 0,
+     "text": "Downloaded"
+    }
+   }
+  },
+  "plumaMusic.menu": {
+   "value": []
+  }
+ },
+ "scenarios": {
+  "narrow": {
+   "width": 720,
+   "height": 72
+  },
+  "waiting": {
+   "libraries": {
+    "plumaMusic.player": {
+     "value": {
+      "on": true,
+      "key": "track:1",
+      "id": "1",
+      "title": "Северный ветер",
+      "subtitle": "Ледокол",
+      "cover": "",
+      "small": "",
+      "saved": true,
+      "phase": "waiting",
+      "shuffle": false,
+      "repeat": "none",
+      "alike": true,
+      "steps": true,
+      "clip": true,
+      "preparingClip": false,
+      "volume": 0.7,
+      "editable": true
+     }
+    }
+   }
+  }
+ }
+}

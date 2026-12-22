@@ -1,0 +1,64 @@
+test "a click sends at once" {
+    tap("row-track:4")
+    expectCall("plumaMusicAttach.send", args: [["track:4"], ""])
+}
+
+test "a hold chooses several, in their order" {
+    handle("held", args: ["track:4"])
+    expect(state("selecting"))
+    tap("row-track:2")
+    tap("row-track:1")
+    expect(state("chosen") == ["track:4", "track:2", "track:1"])
+    expectCall("plumaMusicAttach.send", count: 0)
+    tap("row-track:2")
+    expect(state("chosen") == ["track:4", "track:1"])
+    tap("sendChosen")
+    expectCall("plumaMusicAttach.send", args: [["track:4", "track:1"], ""])
+}
+
+test "a click with Command chooses, too" {
+    scenario("command")
+    tap("row-track:3")
+    expect(state("selecting") && state("chosen") == ["track:3"])
+    expectCall("plumaMusicAttach.send", count: 0)
+    tap("row-track:2")
+    expect(state("chosen") == ["track:3", "track:2"])
+}
+
+test "the last one put back ends the choice" {
+    handle("held", args: ["track:4"])
+    tap("row-track:4")
+    expect(!state("selecting"))
+}
+
+test "a chat in slow mode takes one" {
+    scenario("single")
+    handle("held", args: ["track:4"])
+    expect(!state("selecting"))
+}
+
+test "a moment is chosen for any track" {
+    tap("playingMoment")
+    expectCall("plumaMusicAttach.openMoment", args: ["track:1"])
+    handle("rowMenu", args: ["track:3"])
+    handle("rowPicked", args: ["moment"])
+    expectCall("plumaMusicAttach.openMoment", args: ["track:3"])
+}
+
+test "the open line stands under its track and is taken away" {
+    scenario("moment")
+    expect(element("momentLine").visible)
+    tap("momentClose")
+    expectCall("plumaMusicAttach.dropMoment", args: ["track:3"])
+}
+
+test "nothing plays: the list alone" {
+    scenario("silent")
+    expect(!element("playingMoment").exists && element("row-track:2").visible)
+}
+
+test "a failure is asked again" {
+    scenario("failed")
+    tap("retry")
+    expectCall("plumaMusicAttach.retry", args: [0, ""])
+}

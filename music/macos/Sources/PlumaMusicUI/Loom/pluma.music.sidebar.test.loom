@@ -1,0 +1,31 @@
+test "the sections, the favorite tracks and a playlist are chosen" {
+    tap("section-library")
+    expectCall("plumaMusic.chooseSection", args: ["library"])
+    tap("section-library:tracks")
+    expectCall("plumaMusic.chooseSection", args: ["library:tracks"])
+    tap("section-playlist:2")
+    expectCall("plumaMusic.chooseSection", args: ["playlist:2"])
+}
+
+test "a new playlist is made from here" {
+    tap("newPlaylist")
+    expectCall("plumaMusic.newPlaylist")
+}
+
+test "what is typed is searched for beside the column" {
+    type("search", "led")
+    expectCall("plumaMusic.typeQuery")
+    expect(state("query") == "led")
+}
+
+test "a chosen section takes the query away" {
+    type("search", "led")
+    handle("setSection", args: ["library"])
+    expect(state("query") == "" && state("section") == "library")
+}
+
+test "playlists that did not come are asked for again" {
+    scenario("failed")
+    tap("retry")
+    expectCall("plumaMusic.retry", args: ["picker"])
+}
