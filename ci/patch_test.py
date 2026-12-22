@@ -298,7 +298,8 @@ class MusicTest(unittest.TestCase):
                           "\t\t\t\t504C554D414D555349430002 /* PlumaMusicUI */,\n\t\t/* after */\n", project)
             self.assertIn("504C554D414D555349430002 /* PlumaMusicUI */ = {isa = PBXFileReference; lastKnownFileType = folder; "
                           "name = PlumaMusicUI; path = packages/PlumaMusicUI; sourceTree = \"<group>\"; };\n", project)
-            self.assertEqual(self.strings(tree), self.STRINGS)
+            self.assertEqual(self.strings(tree), self.STRINGS + '\n// pluma: the Music section (ADR 0077 of the server).\n'
+                                                                '"Pluma.Music.Title" = "Music";\n')
             # What tools/l10n generates for the package is checked as the catalog is.
             generated = tree.path("packages/PlumaMusicUI/Sources/PlumaMusicUI/Strings+PlumaMusicUI.swift")
             generated.write_text('let a = "https://example.org"\n')
