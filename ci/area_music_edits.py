@@ -12,6 +12,7 @@ repository, ADR 0077 sections 10 and 11): (file, old, new, count).
 
 PLAYER = "packages/AudioPlayerCore/Sources/AudioPlayerCore/AudioPlayerController.swift"
 EXPANSION = "packages/MessageUtils/Sources/MessageUtils/SharedMediaExpansion.swift"
+LOOM_LINE = "packages/Loom/Sources/LoomUI/LinearProgress.swift"
 PLAYER_BAR = "packages/AudioPlayerUI/Sources/AudioPlayerUI/InlineAudioPlayerView.swift"
 PLAYER_LIST = "packages/AudioPlayerUI/Sources/AudioPlayerUI/AudioPlayerListLoomLibrary.swift"
 PLAYER_LIST_DOCUMENT = "packages/AudioPlayerUI/Sources/AudioPlayerUI/Loom/audio.playerlist.loom"
@@ -217,7 +218,17 @@ LIST_EDITS = (
      "        .onMenu { if tracks.mode != \"music\" && item.saveId != nil { emit(\"trackMenu\", item.id, item.saveId) } }\n", 1),
 )
 
+# A line that plays is painted anew in a new theme: Loom compares the names of its colours only.
 LOOM_EDITS = (
+    (LOOM_LINE,
+     "    private var paintedTint: ColorRef?\n",
+     "    private var paintedTint: ColorRef?\n    private var paintedTheme: AnyHashable? // pluma\n", 1),
+    (LOOM_LINE,
+     "        if paintedValid, paintedTint == s.tint,",
+     "        if paintedValid, paintedTheme == AnyHashable(theme.identity), paintedTint == s.tint,", 1),
+    (LOOM_LINE,
+     "            paintedTint = s.tint\n",
+     "            paintedTint = s.tint\n            paintedTheme = AnyHashable(theme.identity)\n", 1),
     (LOOM_LIBRARIES,
      "    public static let declarations: [LoomLibrary] = [\n",
      "    public static let declarations: [LoomLibrary] = [\n        plumaMusic,\n        plumaMusicAttach,\n        plumaMusicApp,\n        plumaMoment,\n", 1),

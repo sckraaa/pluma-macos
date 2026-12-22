@@ -136,6 +136,7 @@ final class PlumaMusicWindow: PlumaMusicOverlay {
     private var bar: LoomScreenController?
     private var barDisposable: Disposable?
     private var isBarShown = false
+    private var shownTheme: PresentationTheme?
     private let pages = View()
     /// Opened with a page from the chats, not by the tab.
     private let isOverChats: Bool
@@ -182,6 +183,10 @@ final class PlumaMusicWindow: PlumaMusicOverlay {
         }
         music.window = self
         install(context: context, in: context.bindings.rootNavigation().view, animated: animated)
+        // The app tells of a new theme or language what is in its window; this one may have been away from it.
+        if let shownTheme, shownTheme !== theme {
+            updateLocalizationAndTheme(theme: theme)
+        }
         _ = bar?.handle("returned", [])
         needsLayout = true
         if !isOverChats {
@@ -207,6 +212,7 @@ final class PlumaMusicWindow: PlumaMusicOverlay {
     }
 
     private func setUp(context: any AccountContextProtocol, page: PlumaMusicPage?) {
+        shownTheme = theme
         backgroundColor = theme.colors.listBackground
         addSubview(pages)
         if let page {
@@ -457,6 +463,7 @@ final class PlumaMusicWindow: PlumaMusicOverlay {
 
     override func updateLocalizationAndTheme(theme: PresentationTheme) {
         super.updateLocalizationAndTheme(theme: theme)
+        shownTheme = theme
         backgroundColor = theme.colors.listBackground
         // The app tells its own controllers; these are the section's to tell.
         for entry in stack {
