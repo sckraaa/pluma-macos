@@ -17,6 +17,14 @@ final class PlumaMusicContext {
     let player: PlumaMusicPlayer
     let home: PlumaMusicHomeStore
     let recentSearches: PlumaMusicRecentStore
+    /// The music kept on this Mac.
+    let offline: PlumaMusicOfflineStore
+    /// The section over the whole window, while it is open (PlumaMusicWindow).
+    weak var window: PlumaMusicWindow?
+    weak var playerWindow: PlumaMusicPlayerWindow?
+    /// The section is on for this account; known a moment after the start.
+    private(set) var isEnabled: Bool
+    private var enabledDisposable: Disposable?
     /// The covers the lists named, by the ids of their photos: a document's image has a name alone.
     private let covers = Atomic<[Int64: TelegramMediaImage]>(value: [:])
 
@@ -39,9 +47,18 @@ final class PlumaMusicContext {
         player = PlumaMusicPlayer(context: context, requests: requests)
         home = PlumaMusicHomeStore(requests: requests)
         recentSearches = PlumaMusicRecentStore(accountPeerId: context.peerId)
+        offline = context.engine.plumaMusicOffline
+        isEnabled = PlumaMusic.isEnabledAtStart(context: context)
+        enabledDisposable = (PlumaMusic.isEnabled(context: context) |> deliverOnMainQueue).start(next: { [weak self] value in
+            self?.isEnabled = value
+        })
         player.trackFailed = { [weak self] _, error in
             self?.notice(PlumaMusicTexts.error(error))
         }
+    }
+
+    deinit {
+        enabledDisposable?.dispose()
     }
 
     // MARK: Covers
@@ -79,11 +96,6 @@ final class PlumaMusicContext {
         }
     }
 
-    func push(_ controller: ViewController?) {
-        if let controller {
-            account?.bindings.rootNavigation().push(controller)
-        }
-    }
 }
 
 /// Where a cover is drawn: a list of a hundred rows needs no photo for a page's header.
@@ -91,13 +103,15 @@ enum PlumaMusicCoverSize: String {
     case row
     case card
     case page
+    case player
 
     /// The side it is drawn at, on a display with two pixels a point.
     var pixels: Int32 {
         switch self {
         case .row: return 80
-        case .card: return 264
-        case .page: return 296
+        case .card: return 360
+        case .page: return 464
+        case .player: return 960
         }
     }
 }

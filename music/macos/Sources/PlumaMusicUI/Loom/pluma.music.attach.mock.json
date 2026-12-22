@@ -1,0 +1,195 @@
+{
+ "width": 360,
+ "height": 560,
+ "libraries": {
+  "plumaMusicAttach.playing": {
+   "value": {
+    "id": "1",
+    "key": "track:1",
+    "title": "Северный ветер",
+    "subtitle": "Ледокол",
+    "album": "Северный ветер",
+    "duration": "2:10",
+    "cover": "",
+    "explicit": false,
+    "unavailable": false,
+    "saved": false
+   }
+  },
+  "plumaMusicAttach.items": {
+   "value": {
+    "state": "ready",
+    "title": "Recently played",
+    "tracks": [
+     {
+      "id": "2",
+      "key": "track:2",
+      "title": "Glass Rivers",
+      "subtitle": "Nova Harbor",
+      "album": "Rivers",
+      "duration": "3:17",
+      "cover": "",
+      "explicit": false,
+      "unavailable": false,
+      "saved": false
+     },
+     {
+      "id": "3",
+      "key": "track:3",
+      "title": "Paper Moons",
+      "subtitle": "The Lanterns",
+      "album": "Moons",
+      "duration": "2:31",
+      "cover": "",
+      "explicit": true,
+      "unavailable": false,
+      "saved": false
+     },
+     {
+      "id": "4",
+      "key": "track:4",
+      "title": "Полночный трамвай",
+      "subtitle": "Ария ночи",
+      "album": "Депо",
+      "duration": "4:24",
+      "cover": "",
+      "explicit": false,
+      "unavailable": false,
+      "saved": false
+     },
+     {
+      "id": "5",
+      "key": "track:5",
+      "title": "Берега",
+      "subtitle": "Ледокол",
+      "album": "Лёд",
+      "duration": "3:02",
+      "cover": "",
+      "explicit": false,
+      "unavailable": false,
+      "saved": false
+     }
+    ],
+    "cards": [],
+    "hasMore": false
+   }
+  },
+  "plumaMoment.state": {
+   "value": {
+    "key": "",
+    "shown": false,
+    "on": false,
+    "value": 0,
+    "time": "",
+    "length": "",
+    "times": {}
+   }
+  },
+  "plumaMusic.playback": {
+   "value": {
+    "track": "1",
+    "phase": "playing"
+   }
+  },
+  "plumaMusicAttach.adds": {
+   "value": false
+  }
+ },
+ "scenarios": {
+  "moment": {
+   "libraries": {
+    "plumaMoment.state": {
+     "value": {
+      "key": "track:3",
+      "shown": true,
+      "on": true,
+      "value": 0.3,
+      "time": "0:45",
+      "length": "2:31",
+      "times": {
+       "track:3": "0:45"
+      }
+     }
+    }
+   }
+  },
+  "selecting": {
+   "state": {
+    "selecting": true,
+    "chosen": [
+     "track:4",
+     "track:1"
+    ]
+   }
+  },
+  "albums": {
+   "state": {
+    "tab": 2
+   },
+   "libraries": {
+    "plumaMusicAttach.items": {
+     "value": {
+      "state": "ready",
+      "title": "In your library",
+      "tracks": [],
+      "cards": [
+       {
+        "key": "album:0",
+        "title": "Лёд",
+        "subtitle": "",
+        "detail": "Album · Ледокол",
+        "cover": "",
+        "icon": "album",
+        "round": false,
+        "colors": null
+       },
+       {
+        "key": "album:1",
+        "title": "Северный ветер",
+        "subtitle": "",
+        "detail": "Album · Ледокол",
+        "cover": "",
+        "icon": "album",
+        "round": false,
+        "colors": null
+       }
+      ],
+      "hasMore": false
+     }
+    }
+   }
+  },
+  "silent": {
+   "libraries": {
+    "plumaMusicAttach.playing": {
+     "value": null
+    }
+   }
+  },
+  "failed": {
+   "libraries": {
+    "plumaMusicAttach.items": {
+     "value": {
+      "state": "failed",
+      "title": "",
+      "tracks": [],
+      "cards": [],
+      "hasMore": false
+     }
+    }
+   }
+  },
+  "single": {
+   "state": {
+    "single": true
+   }
+  },
+  "command": {
+   "libraries": {
+    "plumaMusicAttach.adds": {
+     "value": true
+    }
+   }
+  }
+ }
+}

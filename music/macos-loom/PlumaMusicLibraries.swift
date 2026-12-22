@@ -34,5 +34,46 @@ extension LoomTelegramLibraries {
         LoomFunction("addTo", ["event", "key"], parameterTypes: ["string", "string"], kind: .action, access: .app, summary: "Adds the tracks to a playlist; runs on <event>(done)."),
         LoomFunction("move", ["from", "to"], parameterTypes: ["int", "int"], kind: .action, access: .app, summary: "Moves a track of the page's own playlist; runs on orderFailed() when it was not saved."),
         LoomFunction("clearHistory", kind: .action, access: .app, summary: "Clears the listening history."),
+        LoomFunction("downloads", kind: .source, access: .app, summary: "Source: a record by the keys of the tracks, albums and playlists kept on this Mac: state (waiting, loading, ready or failed), share (0 to 1) and text."),
+        LoomFunction("download", ["key"], parameterTypes: ["string"], kind: .action, access: .app, summary: "Keeps an item on this Mac, or deletes the kept one."),
+        LoomFunction("removeDownloads", kind: .action, access: .app, summary: "Deletes all the music kept on this Mac."),
+        LoomFunction("share", ["key"], parameterTypes: ["string"], kind: .action, access: .app, summary: "Shows the app's window Share with an item."),
+        LoomFunction("back", kind: .action, access: .app, summary: "Goes back in the section's window, or closes the player."),
+        LoomFunction("openPlayer", ["pane"], parameterTypes: ["string"], kind: .action, access: .app, summary: "Shows the full player; pane is lyrics, queue or empty."),
+        LoomFunction("player", kind: .source, access: .app, summary: "Source: the current item of the app's player and the state of its controls."),
+        LoomFunction("clock", kind: .source, access: .app, summary: "Source: where the sound is: value (0 to 1), run (the Slider's playback record), time and left."),
+        LoomFunction("queue", kind: .source, access: .app, summary: "Source: what plays next (items), or that the next one is chosen at random (random)."),
+        LoomFunction("lyrics", ["id"], parameterTypes: ["string"], kind: .source, access: .app, summary: "Source: the words of a track: state (loading, ready, empty or failed), synced and lines."),
+        LoomFunction("lyricsLine", kind: .source, access: .app, summary: "Source: the index of the line that is sung, or -1."),
+        LoomFunction("control", ["name"], parameterTypes: ["string"], kind: .action, access: .app, summary: "Runs a control of the player: play, next, previous, shuffle, repeat, alike, mute or close."),
+        LoomFunction("seek", ["value"], parameterTypes: ["double"], kind: .action, access: .app, summary: "Rewinds the current item, 0 to 1."),
+        LoomFunction("setVolume", ["value"], parameterTypes: ["double"], kind: .action, access: .app, summary: "Sets the volume, 0 to 1."),
+        LoomFunction("openClip", kind: .action, access: .app, summary: "Opens the clip of the current track in the app's viewer once the server has it; again, gives it up."),
+        LoomFunction("queued", ["action", "key"], parameterTypes: ["string", "string"], kind: .action, access: .app, summary: "Plays or removes an item of queue."),
+        LoomFunction("moveQueued", ["from", "to"], parameterTypes: ["int", "int"], kind: .action, access: .app, summary: "Moves an item of queue."),
+    ])
+    /// The moment a track is sent with, in the window "Share" and in the music picker.
+    public static let plumaMoment = LoomLibrary(name: "plumaMoment", summary: "The moment a track of the Music section is sent with: a line that is heard while it moves.", functions: [
+        LoomFunction("state", kind: .source, access: .app, summary: "Source: whether there is a track to choose a moment of (shown), whether one is chosen (on), where the line stands (value, 0 to 1), its time and the track's length."),
+        LoomFunction("toggle", kind: .action, access: .app, summary: "Chooses the moment where the line stands, or sends the track whole."),
+        LoomFunction("move", ["value"], parameterTypes: ["double"], kind: .action, access: .app, summary: "Moves the line, 0 to 1, and plays the track from there."),
+    ])
+    /// The music picker of the paperclip.
+    public static let plumaMusicAttach = LoomLibrary(name: "plumaMusicAttach", summary: "The music picker of the paperclip.", functions: [
+        LoomFunction("playing", kind: .source, access: .app, summary: "Source: the track that played when the picker opened, or nil."),
+        LoomFunction("items", ["tab", "query"], parameterTypes: ["int", "string"], kind: .source, access: .app, summary: "Source: the tracks, playlists or albums to choose from: the recent and the saved ones, or what a query finds."),
+        LoomFunction("adds", kind: .pure, access: .app, summary: "Whether the click being handled is made with Command held: it chooses the row instead of sending it."),
+        LoomFunction("openMoment", ["key"], parameterTypes: ["string"], kind: .action, access: .app, summary: "Opens the line of a track's moment (plumaMoment); an empty key closes it."),
+        LoomFunction("dropMoment", ["key"], parameterTypes: ["string"], kind: .action, access: .app, summary: "Forgets the moment of a track."),
+        LoomFunction("loadMore", ["tab", "query"], parameterTypes: ["int", "string"], kind: .action, access: .app, summary: "Asks for the next page of items."),
+        LoomFunction("retry", ["tab", "query"], parameterTypes: ["int", "string"], kind: .action, access: .app, summary: "Asks for items again after a failure."),
+        LoomFunction("send", ["keys", "comment"], parameterTypes: ["[string]", "string"], kind: .action, access: .app, summary: "Sends the items with these keys, in this order, and a comment before them."),
+    ])
+
+    /// What the app's own documents show of the section.
+    public static let plumaMusicApp = LoomLibrary(name: "plumaMusicApp", summary: "What the app's own screens show of the Music section.", functions: [
+        LoomFunction("listening", ["peerIds"], parameterTypes: ["[string]"], kind: .source, access: .app, summary: "Source: a record with true for each of these people who listens to music now."),
+        LoomFunction("kept", kind: .source, access: .app, summary: "Source: whether Data and Storage has a line for the music kept on this Mac (shown), and its size."),
+        LoomFunction("openKept", kind: .action, access: .app, summary: "Opens the music kept on this Mac."),
     ])
 }

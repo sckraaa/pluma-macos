@@ -19,39 +19,117 @@ import TelegramMedia
 /// What a queue asks the server.
 public struct PlumaMusicPlayerSource {
     public let trackFile: (Int64) -> Signal<PlumaMusicTrackFile, PlumaMusicError>
+    /// The document of a track that is on this Mac (PlumaMusicOfflineStore); nil for one that is not.
+    public let localFile: (Int64) -> TelegramMediaFile?
     /// The tracks whose document was replaced while it was being read.
     public let replacedTrackFiles: () -> Signal<Int64, NoError>
+    /// Music like a track, to go on with after the end of a queue.
+    public let radio: (Int64) -> Signal<[PlumaMusicTrack], PlumaMusicError>
     public let report: (PlumaMusicPlaybackReports.Report) -> Signal<Never, PlumaMusicError>
 
-    public init(trackFile: @escaping (Int64) -> Signal<PlumaMusicTrackFile, PlumaMusicError>, replacedTrackFiles: @escaping () -> Signal<Int64, NoError>, report: @escaping (PlumaMusicPlaybackReports.Report) -> Signal<Never, PlumaMusicError>) {
+    public init(trackFile: @escaping (Int64) -> Signal<PlumaMusicTrackFile, PlumaMusicError>, localFile: @escaping (Int64) -> TelegramMediaFile?, replacedTrackFiles: @escaping () -> Signal<Int64, NoError>, radio: @escaping (Int64) -> Signal<[PlumaMusicTrack], PlumaMusicError>, report: @escaping (PlumaMusicPlaybackReports.Report) -> Signal<Never, PlumaMusicError>) {
         self.trackFile = trackFile
+        self.localFile = localFile
         self.replacedTrackFiles = replacedTrackFiles
+        self.radio = radio
         self.report = report
     }
 
-    public init(requests: PlumaMusicRequests) {
-        self.init(trackFile: { plumaMusicTrackFile(requests: requests, trackId: $0) }, replacedTrackFiles: { requests.replacedTrackFiles() }, report: { report in
+    public init(engine: TelegramEngine) {
+        let requests = engine.plumaMusic
+        let offline = engine.plumaMusicOffline
+        self.init(trackFile: { requests.preparedTrackFile(id: $0) }, localFile: { offline.file(trackId: $0) }, replacedTrackFiles: { requests.replacedTrackFiles() }, radio: { requests.radio(seed: .track($0), limit: 30) }, report: { report in
             requests.reportPlayback(trackId: report.trackId, position: report.position, state: report.state)
         })
     }
 }
 
-public final class PlumaMusicPlayerController: APController {
-    public enum Phase: Equatable {
-        /// The server gets the recording ready, or the sound has not come yet.
-        case waiting
-        case playing
-        case paused
+public enum PlumaMusicPhase: Equatable {
+    /// The server gets the recording ready, or the sound has not come yet.
+    case waiting
+    case playing
+    case paused
+}
+
+public struct PlumaMusicPlayback: Equatable {
+    public let trackId: Int64
+    public let phase: PlumaMusicPhase
+}
+
+/// One line of the list of what plays next: a track of the section, or another music file of a chat.
+public struct PlumaMusicQueueItem: Equatable {
+    public let messageId: MessageId
+    public let track: PlumaMusicTrack?
+    public let title: String
+    public let performer: String
+
+    public init(messageId: MessageId, track: PlumaMusicTrack?, title: String, performer: String) {
+        self.messageId = messageId
+        self.track = track
+        self.title = title
+        self.performer = performer
+    }
+}
+
+/// A queue of the app's player that has tracks of the section in it: the section's own queue, or the music of a chat.
+public protocol PlumaMusicTrackPlayer: APController {
+    /// nil while something else of a chat plays.
+    var currentTrack: PlumaMusicTrack? { get }
+    /// The current track has no document yet.
+    var isWaiting: Bool { get }
+    var upcoming: [PlumaMusicQueueItem] { get }
+    /// The first sound of the current track came.
+    func soundStarted()
+}
+
+public extension PlumaMusicTrackPlayer {
+    var playback: PlumaMusicPlayback? {
+        guard state.status != .stopped, let song = currentSong, let track = currentTrack else {
+            return nil
+        }
+        if state.status == .paused {
+            return PlumaMusicPlayback(trackId: track.id, phase: .paused)
+        }
+        if case .playing = song.status.status, !isWaiting {
+            return PlumaMusicPlayback(trackId: track.id, phase: .playing)
+        }
+        return PlumaMusicPlayback(trackId: track.id, phase: .waiting)
     }
 
-    public struct Playback: Equatable {
-        public let trackId: Int64
-        public let phase: Phase
+    /// What the player's bar says under the title while there is no sound yet.
+    var waitingText: String? {
+        return isWaiting && state.status != .stopped ? localizedString("Pluma.Music.Preparing") : nil
+    }
+}
+
+public extension APController {
+    /// Rewinds what plays, or says where it begins when there is no sound of it yet; false when it could not be told yet.
+    @discardableResult func plumaSeek(to position: Double) -> Bool {
+        if (self as? PlumaMusicTrackPlayer)?.isWaiting == true {
+            plumaNextPosition = position
+            return true
+        }
+        return set(seek: position)
     }
 
+    /// Goes on with the current item from a place, paused if it was: what played before a moment of another track was tried.
+    func plumaResume(at position: Double, isPlaying: Bool) {
+        plumaNextPosition = position
+        dequeueCurrent()
+        if !isPlaying {
+            _ = pause()
+        }
+    }
+}
+
+public final class PlumaMusicPlayerController: APController, PlumaMusicTrackPlayer {
     private struct Entry {
         let track: PlumaMusicTrack
         let item: APSongItem
+
+        var messageId: MessageId {
+            return item.entry.index.id
+        }
     }
 
     private enum Failure {
@@ -66,21 +144,22 @@ public final class PlumaMusicPlayerController: APController {
     private let source: PlumaMusicPlayerSource
     private let reporter: PlumaMusicPlaybackReporter
     private let startsShuffled: Bool
-    private var startPosition: Double?
+    /// A track that is only tried from a moment: nobody is told of it, and nothing follows it.
+    public let isPreview: Bool
 
     /// In the order of the list. The base class goes from the last of its items to the first, as a chat goes from a message
     /// to an earlier one, so its `items` are these reversed.
     private var queue: [Entry] = []
     private var files: [Int64: TelegramMediaFile] = [:]
     /// The current item has no document yet.
-    private var isWaiting = false
+    public private(set) var isWaiting = false
     /// Its document came while the person had it paused.
     private var isHeld = false
     private var failure: Failure = .stop
     private var failedCount = 0
     private var reloads: (trackId: Int64, count: Int) = (0, 0)
-    /// What the shuffle goes to next, chosen ahead so that its document can be asked for.
-    private var shuffledNext: MessageId?
+    /// What the shuffle still has to play, in its order: chosen ahead, so that it can be shown and the next document asked for.
+    private var shuffled: [MessageId] = []
 
     private let loadDisposable = MetaDisposable()
     private let fetchDisposable = MetaDisposable()
@@ -90,6 +169,18 @@ public final class PlumaMusicPlayerController: APController {
     private var replacedDisposable: Disposable?
     /// The rest of the list the queue was made of, while it is being read.
     public let extensionDisposable = MetaDisposable()
+    private let radioDisposable = MetaDisposable()
+    private var radioSeed: Int64?
+    /// Music like the queue goes on after its end.
+    public var goesOnAlike = false {
+        didSet {
+            if goesOnAlike != oldValue {
+                radioSeed = nil
+                radioDisposable.set(nil)
+                loadNext()
+            }
+        }
+    }
 
     /// A track the player had to give up.
     public var trackFailed: ((PlumaMusicTrack, PlumaMusicError) -> Void)?
@@ -101,7 +192,7 @@ public final class PlumaMusicPlayerController: APController {
     }
 
     /// nil without a track to begin with.
-    public init?(context: any AccountContextProtocol, source: PlumaMusicPlayerSource, tracks: [PlumaMusicTrack], startingAt trackId: Int64, position: Double? = nil, shuffled: Bool = false, baseRate: Double = 1.0, volume: Float = 1.0) {
+    public init?(context: any AccountContextProtocol, source: PlumaMusicPlayerSource, tracks: [PlumaMusicTrack], startingAt trackId: Int64, position: Double? = nil, shuffled: Bool = false, isPreview: Bool = false, baseRate: Double = 1.0, volume: Float = 1.0) {
         var seen = Set<Int64>()
         let tracks = tracks.filter { seen.insert($0.id).inserted }
         guard let index = tracks.firstIndex(where: { $0.id == trackId }) else {
@@ -110,10 +201,11 @@ public final class PlumaMusicPlayerController: APController {
         self.source = source
         self.reporter = PlumaMusicPlaybackReporter(send: source.report)
         self.startsShuffled = shuffled
-        self.startPosition = position
+        self.isPreview = isPreview
         super.init(context: context, streamable: true, baseRate: baseRate, volume: volume)
         self.setQueue(tracks.map(makeEntry), current: nil)
         self.current = tracks.count - 1 - index
+        self.plumaNextPosition = position
         self.replacedDisposable = (source.replacedTrackFiles() |> deliverOnMainQueue).start(next: { [weak self] trackId in
             self?.fileReplaced(trackId: trackId)
         })
@@ -130,6 +222,7 @@ public final class PlumaMusicPlayerController: APController {
         coverDisposable.dispose()
         nextDisposable.dispose()
         nextFetchDisposable.dispose()
+        radioDisposable.dispose()
         replacedDisposable?.dispose()
         let reporter = self.reporter
         Queue.mainQueue().async {
@@ -169,26 +262,6 @@ public final class PlumaMusicPlayerController: APController {
         return track(messageId: messageId)?.cover.flatMap { plumaMusicCover($0, pixels: 80) }
     }
 
-    public var playback: Playback? {
-        guard state.status != .stopped, let song = currentSong, let track = entry(of: song)?.track else {
-            return nil
-        }
-        if state.status == .paused {
-            return Playback(trackId: track.id, phase: .paused)
-        }
-        switch song.status.status {
-        case .playing where !isWaiting:
-            return Playback(trackId: track.id, phase: .playing)
-        default:
-            return Playback(trackId: track.id, phase: .waiting)
-        }
-    }
-
-    /// What the player's bar says under the title while there is no sound yet.
-    public var waitingText: String? {
-        return isWaiting && state.status != .stopped ? localizedString("Pluma.Music.Preparing") : nil
-    }
-
     // MARK: The queue
 
     public func playNext(_ tracks: [PlumaMusicTrack]) {
@@ -204,9 +277,57 @@ public final class PlumaMusicPlayerController: APController {
         var seen = Set(queue.map(\.track.id))
         let added = tracks.filter { seen.insert($0.id).inserted }
         if !added.isEmpty {
-            setQueue(queue + added.map(makeEntry), current: currentSong)
+            let entries = added.map(makeEntry)
+            setQueue(queue + entries, current: currentSong)
+            shuffled.append(contentsOf: entries.map(\.messageId).shuffled())
             loadNext()
         }
+    }
+
+    /// Takes a track out; the current one stays.
+    public func remove(messageId: MessageId) {
+        guard let song = currentSong, song.entry.index.id != messageId, queue.contains(where: { $0.messageId == messageId }) else {
+            return
+        }
+        shuffled.removeAll(where: { $0 == messageId })
+        setQueue(queue.filter { $0.messageId != messageId }, current: song)
+        loadNext()
+    }
+
+    /// Moves a track of `upcoming` to another place of it.
+    public func moveUpcoming(from: Int, to: Int) {
+        var order = upcomingEntries
+        guard let song = currentSong, from != to, order.indices.contains(from), order.indices.contains(to) else {
+            return
+        }
+        order.insert(order.remove(at: from), at: to)
+        if state.orderState == .random {
+            shuffled = order.map(\.messageId)
+            notifyGlobalStateChanged(animated: false)
+        } else {
+            let moved = Set(order.map(\.messageId))
+            let rest = queue.filter { !moved.contains($0.messageId) }
+            setQueue(state.orderState == .reversed ? order.reversed() + rest : rest + order, current: song)
+        }
+        loadNext()
+    }
+
+    private var upcomingEntries: [Entry] {
+        guard let song = currentSong, let index = queue.firstIndex(where: { $0.item === song }) else {
+            return []
+        }
+        switch state.orderState {
+        case .normal:
+            return Array(queue[(index + 1)...])
+        case .reversed:
+            return queue[..<index].reversed()
+        case .random:
+            return shuffled.compactMap { id in queue.first(where: { $0.messageId == id }) }
+        }
+    }
+
+    public var upcoming: [PlumaMusicQueueItem] {
+        return upcomingEntries.map { PlumaMusicQueueItem(messageId: $0.messageId, track: $0.track, title: $0.track.title, performer: $0.track.performer) }
     }
 
     /// A track is in a queue once: added again, it moves.
@@ -216,7 +337,7 @@ public final class PlumaMusicPlayerController: APController {
         }
         var seen: Set<Int64> = [currentEntry.track.id]
         let tracks = tracks.filter { seen.insert($0.id).inserted }
-        guard let first = tracks.first else {
+        guard !tracks.isEmpty else {
             return
         }
         var known: [Int64: Entry] = [:]
@@ -234,14 +355,10 @@ public final class PlumaMusicPlayerController: APController {
             result.insert(contentsOf: added, at: atEnd ? result.count : position + 1)
         }
         setQueue(result, current: song)
-        if state.orderState == .random, !atEnd {
-            shuffledNext = messageId(trackId: first.id)
-        }
+        let addedMessages = added.map(\.messageId)
+        shuffled.removeAll(where: addedMessages.contains)
+        shuffled.insert(contentsOf: addedMessages, at: atEnd ? shuffled.count : 0)
         loadNext()
-    }
-
-    private func messageId(trackId: Int64) -> MessageId? {
-        return queue.first(where: { $0.track.id == trackId })?.item.entry.index.id
     }
 
     private func setQueue(_ entries: [Entry], current song: APSongItem?) {
@@ -296,7 +413,7 @@ public final class PlumaMusicPlayerController: APController {
     /// document yet it is only to be shown.
     private func message(_ track: PlumaMusicTrack, place: Int) -> Message {
         let id = messageIds[track.id] ?? PlumaMusicPlayerController.messageId(trackId: track.id)
-        let file = files[track.id] ?? plumaMusicPlaceholderFile(track: track)
+        let file = files[track.id] ?? plumaMusicPlaceholderFile(track)
         return Message(file, stableId: UInt32(bitPattern: id), messageId: MessageId(peerId: context.peerId, namespace: Namespaces.Message.Local, id: id), timestamp: Int32.max - Int32(clamping: place))
     }
 
@@ -313,15 +430,12 @@ public final class PlumaMusicPlayerController: APController {
 
     // MARK: Playing
 
-    override func plumaStartPosition(_ item: APSongItem) -> Double? {
-        defer { startPosition = nil }
-        return startPosition
-    }
-
     override func play(with item: APSongItem) {
         loadDisposable.set(nil)
         isHeld = false
-        reporter.begin(self)
+        if !isPreview {
+            reporter.begin(self)
+        }
         fetchCover(item)
         let failure = self.failure
         self.failure = .stop
@@ -330,6 +444,14 @@ public final class PlumaMusicPlayerController: APController {
         }
         if reloads.trackId != entry.track.id {
             reloads = (entry.track.id, 0)
+        }
+        // What is on this Mac plays from here, whatever was read of the server before.
+        if let file = source.localFile(entry.track.id) {
+            files[entry.track.id] = file
+            filesChanged(trackId: entry.track.id)
+        } else if files[entry.track.id]?.resource is LocalFileReferenceMediaResource {
+            files[entry.track.id] = nil
+            filesChanged(trackId: entry.track.id)
         }
         if files[entry.track.id] != nil {
             begin(item)
@@ -397,7 +519,7 @@ public final class PlumaMusicPlayerController: APController {
     }
 
     private func received(_ file: PlumaMusicTrackFile, track: PlumaMusicTrack) {
-        files[track.id] = plumaMusicPlayableFile(file.file, track: track)
+        files[track.id] = plumaMusicPlayableFile(file.file, track)
         filesChanged(trackId: track.id)
     }
 
@@ -456,6 +578,7 @@ public final class PlumaMusicPlayerController: APController {
         nextDisposable.set(nil)
         nextFetchDisposable.set(nil)
         extensionDisposable.set(nil)
+        radioDisposable.set(nil)
     }
 
     public override func audioPlayerDidFinishPlaying() {
@@ -465,23 +588,43 @@ public final class PlumaMusicPlayerController: APController {
 
     @discardableResult public override func next() -> Bool {
         failure = .skip
-        if state.orderState == .random, let index = shuffledNextIndex, nextEnabled {
-            if remainingShuffled.isEmpty {
-                played.removeAll()
-            }
-            if current >= 0 {
-                played.append(current)
-            }
-            current = index
-            dequeueCurrent()
-            return true
+        guard state.orderState == .random, nextEnabled else {
+            return super.next()
         }
-        return super.next()
+        if shuffled.isEmpty {
+            played.removeAll()
+            shuffle()
+        }
+        guard let index = nextIndex else {
+            return false
+        }
+        if current >= 0 {
+            played.append(current)
+        }
+        shuffled.removeAll(where: { $0 == pullItems[index].entry.index.id })
+        current = index
+        dequeueCurrent()
+        return true
     }
 
     @discardableResult public override func prev() -> Bool {
         failure = .skip
-        return super.prev()
+        let left = currentSong?.entry.index.id
+        let result = super.prev()
+        if result, state.orderState == .random {
+            shuffled.removeAll(where: { $0 == currentSong?.entry.index.id })
+            if let left {
+                shuffled.insert(left, at: 0)
+            }
+        }
+        return result
+    }
+
+    /// A track of the list the person points at.
+    public override func playOrPause(_ id: MessageId) -> Bool {
+        let result = super.playOrPause(id)
+        shuffled.removeAll(where: { $0 == id })
+        return result
     }
 
     public override func nextOrderState() {
@@ -500,19 +643,14 @@ public final class PlumaMusicPlayerController: APController {
     }
 
     private func orderChanged() {
-        shuffledNext = nil
+        shuffle()
         loadNext()
+        notifyGlobalStateChanged(animated: false)
     }
 
-    private var remainingShuffled: [Int] {
-        return pullItems.indices.filter { $0 != current && !played.contains($0) }
-    }
-
-    private var shuffledNextIndex: Int? {
-        guard let shuffledNext, let index = pullItems.firstIndex(where: { $0.entry.index.id == shuffledNext }), index != current else {
-            return nil
-        }
-        return index
+    private func shuffle() {
+        let song = currentSong
+        shuffled = state.orderState == .random ? queue.filter { $0.item !== song }.map(\.messageId).shuffled() : []
     }
 
     /// What plays after the current track by itself; nil when nothing does.
@@ -528,22 +666,24 @@ public final class PlumaMusicPlayerController: APController {
         case .reversed:
             return current < count - 1 ? current + 1 : (wraps ? 0 : nil)
         case .random:
-            let remaining = remainingShuffled
-            if remaining.isEmpty, !wraps {
-                return nil
+            if shuffled.isEmpty, wraps {
+                shuffle()
             }
-            if let index = shuffledNextIndex, remaining.isEmpty || remaining.contains(index) {
-                return index
-            }
-            let index = (remaining.isEmpty ? pullItems.indices.filter { $0 != current } : remaining).randomElement()
-            shuffledNext = index.map { pullItems[$0].entry.index.id }
-            return index
+            return shuffled.first.flatMap { id in pullItems.firstIndex(where: { $0.entry.index.id == id }) }
         }
     }
 
     /// Asks for the next track's document while the current one plays, and reads it once the current one is whole.
     private func loadNext() {
+        if !isWaiting, song != nil, state.repeatState == .none, nextIndex == nil {
+            goOnAlike()
+        }
         guard !isWaiting, song != nil, let index = nextIndex, let next = entry(of: pullItems[index] as? APSongItem) else {
+            nextDisposable.set(nil)
+            nextFetchDisposable.set(nil)
+            return
+        }
+        if source.localFile(next.track.id) != nil {
             nextDisposable.set(nil)
             nextFetchDisposable.set(nil)
             return
@@ -561,6 +701,22 @@ public final class PlumaMusicPlayerController: APController {
             }
             self.received(file, track: next.track)
             self.fetchNext(next)
+        }))
+    }
+
+    /// The last track of the queue plays: music like it comes after, once for a track.
+    private func goOnAlike() {
+        guard goesOnAlike, !isPreview, let track = currentTrack, radioSeed != track.id else {
+            return
+        }
+        radioSeed = track.id
+        // Without an answer the queue ends, as it does without this.
+        radioDisposable.set((source.radio(track.id) |> deliverOnMainQueue).start(next: { [weak self] tracks in
+            guard let self else {
+                return
+            }
+            let known = Set(self.queue.map(\.track.id))
+            self.insert(tracks.filter { !$0.isUnavailable && !known.contains($0.id) }, atEnd: true)
         }))
     }
 
@@ -603,7 +759,7 @@ public final class PlumaMusicPlayerController: APController {
             return
         }
         reloads = (trackId, count)
-        startPosition = position
+        plumaNextPosition = position
         dequeueCurrent()
         if isPaused {
             _ = pause()
@@ -611,14 +767,14 @@ public final class PlumaMusicPlayerController: APController {
     }
 
     /// The sound of the current track came: what failed before it is forgotten.
-    fileprivate func soundStarted() {
+    public func soundStarted() {
         failedCount = 0
     }
 }
 
 /// Tells the server what plays of one queue (PlumaMusicPlaybackReports): it listens to the player as its bar does, and
 /// outlives it for the last word.
-private final class PlumaMusicPlaybackReporter: NSObject, APDelegate {
+final class PlumaMusicPlaybackReporter: NSObject, APDelegate {
     private let send: (PlumaMusicPlaybackReports.Report) -> Signal<Never, PlumaMusicError>
     private var reports = PlumaMusicPlaybackReports()
     private var last: PlumaMusicPlaybackReports.Playback?
@@ -632,7 +788,7 @@ private final class PlumaMusicPlaybackReporter: NSObject, APDelegate {
     }
 
     /// A track of the queue is about to play.
-    func begin(_ controller: PlumaMusicPlayerController) {
+    func begin(_ controller: PlumaMusicTrackPlayer) {
         endToken += 1
         controller.add(listener: self)
     }
@@ -653,7 +809,7 @@ private final class PlumaMusicPlaybackReporter: NSObject, APDelegate {
     }
 
     private func changed(_ song: APSongItem, _ controller: APController) {
-        guard let controller = controller as? PlumaMusicPlayerController, controller.currentSong === song, let track = controller.currentTrack, controller.state.status != .stopped else {
+        guard let controller = controller as? PlumaMusicTrackPlayer, controller.currentSong === song, let track = controller.currentTrack, controller.state.status != .stopped else {
             return
         }
         let isPlaying: Bool
@@ -716,42 +872,13 @@ private final class PlumaMusicPlaybackReporter: NSObject, APDelegate {
     func audioDidCompleteQueue(for controller: APController, animated: Bool) {}
 }
 
-/// The track's document, asked for until the server has the recording (PlumaMusicWaiting).
-public func plumaMusicTrackFile(requests: PlumaMusicRequests, trackId: Int64) -> Signal<PlumaMusicTrackFile, PlumaMusicError> {
-    func attempt(_ waiting: PlumaMusicWaiting) -> Signal<PlumaMusicTrackFile, PlumaMusicError> {
-        return requests.trackFile(id: trackId)
-        |> `catch` { error -> Signal<PlumaMusicTrackFile, PlumaMusicError> in
-            var waiting = waiting
-            switch waiting.decide(error: error, now: CFAbsoluteTimeGetCurrent()) {
-            case let .retry(after):
-                return .complete()
-                |> delay(after, queue: Queue.concurrentDefaultQueue())
-                |> then(attempt(waiting))
-            case let .fail(error):
-                return .fail(error)
-            }
-        }
-    }
-    return Signal { subscriber in
-        return attempt(PlumaMusicWaiting(startTime: CFAbsoluteTimeGetCurrent())).start(next: subscriber.putNext, error: subscriber.putError, completed: subscriber.putCompletion)
-    }
+/// The document with the cover at the size the panel of the media keys and the lock screen show.
+func plumaMusicPlayableFile(_ file: TelegramMediaFile, _ track: PlumaMusicTrack) -> TelegramMediaFile {
+    return track.playableFile(file).withUpdatedPreviewRepresentations(plumaMusicPreview(track))
 }
 
-private func plumaMusicAttributes(track: PlumaMusicTrack, duration: Int?) -> [TelegramMediaFileAttribute] {
-    return [.Audio(isVoice: false, duration: duration ?? Int(track.duration), title: track.title, performer: track.performer, waveform: nil)]
-}
-
-/// The document with the catalog's names and cover, whatever is written in the recording itself.
-private func plumaMusicPlayableFile(_ file: TelegramMediaFile, track: PlumaMusicTrack) -> TelegramMediaFile {
-    let other = file.attributes.filter { attribute in
-        if case .Audio = attribute {
-            return false
-        }
-        return true
-    }
-    return file
-    .withUpdatedAttributes(other + plumaMusicAttributes(track: track, duration: file.duration.flatMap { $0 >= 1.0 ? Int($0) : nil }))
-    .withUpdatedPreviewRepresentations(plumaMusicPreview(track))
+func plumaMusicPlaceholderFile(_ track: PlumaMusicTrack) -> TelegramMediaFile {
+    return track.placeholderFile.withUpdatedPreviewRepresentations(plumaMusicPreview(track))
 }
 
 /// A cover with its smallest photo that is at least `pixels` wide: a list of a hundred rows needs no photo for a page.
@@ -763,11 +890,6 @@ public func plumaMusicCover(_ image: TelegramMediaImage, pixels: Int32) -> Teleg
     return TelegramMediaImage(imageId: image.imageId, representations: [representation], immediateThumbnailData: image.immediateThumbnailData, reference: image.reference, partialReference: image.partialReference, flags: image.flags)
 }
 
-/// The cover the panel of the media keys and the lock screen show.
 private func plumaMusicPreview(_ track: PlumaMusicTrack) -> [TelegramMediaImageRepresentation] {
     return track.cover.flatMap { plumaMusicCover($0, pixels: 300) }?.representations ?? []
-}
-
-private func plumaMusicPlaceholderFile(track: PlumaMusicTrack) -> TelegramMediaFile {
-    return TelegramMediaFile(fileId: MediaId(namespace: Namespaces.Media.LocalFile, id: track.id), partialReference: nil, resource: EmptyMediaResource(), previewRepresentations: plumaMusicPreview(track), videoThumbnails: [], immediateThumbnailData: nil, mimeType: "audio/mp4", size: nil, attributes: plumaMusicAttributes(track: track, duration: nil), alternativeRepresentations: [])
 }

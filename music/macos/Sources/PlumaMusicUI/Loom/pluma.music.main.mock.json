@@ -326,7 +326,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "2",
@@ -337,7 +338,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": true
+        "saved": true,
+        "album": "Северный ветер"
        },
        {
         "id": "3",
@@ -348,7 +350,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "4",
@@ -359,7 +362,8 @@
         "cover": "",
         "explicit": true,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "5",
@@ -370,7 +374,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "6",
@@ -381,7 +386,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": true,
-        "saved": true
+        "saved": true,
+        "album": "Северный ветер"
        },
        {
         "id": "7",
@@ -392,7 +398,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "8",
@@ -403,7 +410,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "9",
@@ -414,7 +422,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "10",
@@ -425,7 +434,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": true
+        "saved": true,
+        "album": "Северный ветер"
        },
        {
         "id": "11",
@@ -436,7 +446,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "12",
@@ -447,7 +458,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        }
       ],
       "list": "home:chart_cis"
@@ -469,7 +481,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "14",
@@ -480,7 +493,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": true
+        "saved": true,
+        "album": "Северный ветер"
        },
        {
         "id": "15",
@@ -491,7 +505,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "16",
@@ -502,7 +517,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "17",
@@ -513,7 +529,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "18",
@@ -524,7 +541,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": true
+        "saved": true,
+        "album": "Северный ветер"
        },
        {
         "id": "19",
@@ -535,7 +553,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "20",
@@ -546,7 +565,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "21",
@@ -557,7 +577,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "22",
@@ -568,7 +589,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": true
+        "saved": true,
+        "album": "Северный ветер"
        },
        {
         "id": "23",
@@ -579,7 +601,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "24",
@@ -590,7 +613,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        }
       ],
       "list": "home:chart_world"
@@ -711,6 +735,25 @@
    "value": {
     "avatar": ""
    }
+  },
+  "plumaMusic.downloads": {
+   "value": {
+    "track:1": {
+     "state": "ready",
+     "share": 0,
+     "text": "Downloaded"
+    },
+    "track:2": {
+     "state": "loading",
+     "share": 0.4,
+     "text": "Downloading"
+    },
+    "album:3": {
+     "state": "loading",
+     "share": 0.4,
+     "text": "Downloading"
+    }
+   }
   }
  },
  "scenarios": {
@@ -719,7 +762,12 @@
    "height": 2000
   },
   "wide": {
-   "width": 520
+   "width": 1240,
+   "height": 820,
+   "state": {
+    "wide": true,
+    "buttons": 78
+   }
   },
   "loading": {
    "libraries": {
@@ -815,7 +863,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "2",
@@ -826,7 +875,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": true
+        "saved": true,
+        "album": "Северный ветер"
        },
        {
         "id": "3",
@@ -837,7 +887,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "4",
@@ -848,7 +899,8 @@
         "cover": "",
         "explicit": true,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "5",
@@ -859,7 +911,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "6",
@@ -870,7 +923,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": true,
-        "saved": true
+        "saved": true,
+        "album": "Северный ветер"
        },
        {
         "id": "7",
@@ -881,7 +935,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "8",
@@ -892,7 +947,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "9",
@@ -903,7 +959,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "10",
@@ -914,7 +971,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": true
+        "saved": true,
+        "album": "Северный ветер"
        },
        {
         "id": "11",
@@ -925,7 +983,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        },
        {
         "id": "12",
@@ -936,7 +995,8 @@
         "cover": "",
         "explicit": false,
         "unavailable": false,
-        "saved": false
+        "saved": false,
+        "album": "Северный ветер"
        }
       ],
       "cards": [
@@ -992,6 +1052,28 @@
       "tracks": [],
       "cards": [],
       "hasMore": false
+     }
+    }
+   }
+  },
+  "wideLibrary": {
+   "width": 1240,
+   "height": 820,
+   "state": {
+    "wide": true,
+    "buttons": 78,
+    "tab": 1
+   }
+  },
+  "offline": {
+   "libraries": {
+    "plumaMusic.home": {
+     "value": {
+      "state": "failed",
+      "picks": [],
+      "shelves": [],
+      "credit": "",
+      "kept": true
      }
     }
    }

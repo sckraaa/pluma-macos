@@ -90,3 +90,21 @@ test "a heart saves" {
     tap("heart-found-track:1")
     expectCall("plumaMusic.toggleSaved", args: ["track:1"])
 }
+
+test "the wide section goes back to the chats" {
+    scenario("wide")
+    tap("goBack")
+    expectCall("plumaMusic.back")
+    expect(element("hero-mix:mix_deeper").visible)
+}
+
+test "the covers of a featured card leave its text alone" {
+    scenario("wide")
+    expect(element("heroText-mix:mix_deeper").frame.width < 372 - 93)
+}
+
+test "without a network the kept music is offered" {
+    scenario("offline")
+    tap("kept")
+    expectCall("plumaMusic.open", args: ["library:downloads"])
+}

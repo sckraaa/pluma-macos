@@ -15,6 +15,8 @@ enum PlumaMusicPage: Equatable {
     case libraryArtists
     case libraryPlaylists
     case history
+    /// The music kept on this Mac.
+    case downloads
 
     var title: String {
         switch self {
@@ -40,6 +42,8 @@ enum PlumaMusicPage: Equatable {
             return PlumaMusicTexts.text("Playlists")
         case .history:
             return PlumaMusicTexts.text("History")
+        case .downloads:
+            return PlumaMusicTexts.text("Downloaded")
         }
     }
 
@@ -73,6 +77,8 @@ enum PlumaMusicPage: Equatable {
             return "library:playlists"
         case .history:
             return "library:history"
+        case .downloads:
+            return "library:downloads"
         }
     }
 }
@@ -84,6 +90,7 @@ enum PlumaMusicPageContent {
     case playlist(PlumaMusicValue<PlumaMusicPlaylistFull>)
     case list(PlumaMusicList)
     case tracks([PlumaMusicTrack])
+    case downloads(PlumaMusicOfflineStore)
 
     init(_ page: PlumaMusicPage, music: PlumaMusicContext) {
         let requests = music.requests
@@ -94,14 +101,26 @@ enum PlumaMusicPageContent {
         }
         switch page {
         case let .album(album):
-            self = .album(PlumaMusicValue(fetch: { requests.album(id: album.id) }))
+            self = .album(PlumaMusicPageContent.album(id: album.id, music: music))
         case let .albumOfTrack(id, _):
-            self = .album(PlumaMusicValue(fetch: { requests.album(id: id) }))
+            self = .album(PlumaMusicPageContent.album(id: id, music: music))
         case let .artist(id, _):
             self = .artist(PlumaMusicValue(fetch: { requests.artist(id: id) }))
         case let .playlist(playlist):
+            let offline = music.offline
             self = .playlist(PlumaMusicValue(changed: music.library.changed, fetch: {
                 plumaMusicWholePlaylist(requests: requests, id: playlist.id, accessHash: playlist.accessHash)
+                |> afterNext { full in
+                    // What is kept follows the playlist: its new tracks are downloaded.
+                    offline.update(.playlist(full.playlist), tracks: full.tracks)
+                }
+                |> `catch` { error -> Signal<PlumaMusicPlaylistFull, PlumaMusicError> in
+                    guard error == .unavailable, let kept = offline.current.collection(id: .playlist(playlist.id)), case let .playlist(playlist) = kept.content else {
+                        return .fail(error)
+                    }
+                    let tracks = kept.trackIds.compactMap { offline.track(id: $0) }
+                    return .single(PlumaMusicPlaylistFull(playlist: playlist, count: Int32(tracks.count), tracks: tracks, owner: nil, hash: 0))
+                }
             }))
         case let .mix(mix, _):
             self = .tracks(mix.tracks)
@@ -121,7 +140,27 @@ enum PlumaMusicPageContent {
             self = .list(PlumaMusicList(changed: music.library.changed, fetch: { offset in
                 requests.history(offset: offset, limit: PlumaMusicList.pageSize)
             }))
+        case .downloads:
+            self = .downloads(music.offline)
         }
+    }
+
+    /// An album; without the server, the one kept on this Mac.
+    private static func album(id: Int64, music: PlumaMusicContext) -> PlumaMusicValue<PlumaMusicAlbumFull> {
+        let requests = music.requests
+        let offline = music.offline
+        return PlumaMusicValue(fetch: {
+            requests.album(id: id)
+            |> afterNext { full in
+                offline.update(.album(full.album), tracks: full.tracks)
+            }
+            |> `catch` { error -> Signal<PlumaMusicAlbumFull, PlumaMusicError> in
+                guard error == .unavailable, let kept = offline.current.collection(id: .album(id)), case let .album(album) = kept.content else {
+                    return .fail(error)
+                }
+                return .single(PlumaMusicAlbumFull(album: album, tracks: kept.trackIds.compactMap { offline.track(id: $0) }))
+            }
+        })
     }
 
     var changes: Signal<Void, NoError> {
@@ -136,6 +175,9 @@ enum PlumaMusicPageContent {
             return list.value |> map { _ in }
         case .tracks:
             return .single(Void())
+        case let .downloads(offline):
+            // How far the downloads are is another source's: the page changes with what there is.
+            return offline.state |> map { $0.tracks.map(\.track.id) + $0.collections.map(\.date).map(Int64.init) + [$0.size] } |> distinctUntilChanged |> map { _ in }
         }
     }
 
@@ -149,7 +191,7 @@ enum PlumaMusicPageContent {
             value.reload()
         case let .list(list):
             list.reload()
-        case .tracks:
+        case .tracks, .downloads:
             break
         }
     }

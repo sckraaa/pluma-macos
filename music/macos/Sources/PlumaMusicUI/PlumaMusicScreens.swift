@@ -9,7 +9,7 @@ import TelegramCore
 enum PlumaMusicScreens {
     static let pageId = "pluma.music.details"
 
-    private final class Holder {
+    final class Holder {
         var screen: PlumaMusicScreen?
     }
 
@@ -29,8 +29,17 @@ enum PlumaMusicScreens {
         return controller
     }
 
-    /// Opens a page in the column on the right; the page that is there already stays.
+    /// Opens a page in the section's window, over the chats when it was not open; a window of one column shows it in the column.
+    /// The page that is there already stays.
     static func open(_ page: PlumaMusicPage, context: any AccountContextProtocol) {
+        PlumaMusicPlayerWindow.closeCurrent(context: context)
+        if let window = PlumaMusicContext.get(context).window {
+            window.open(page)
+            return
+        }
+        if context.layout == .dual, PlumaMusicWindow.openOverChats(page, context: context) {
+            return
+        }
         let navigation = context.bindings.rootNavigation()
         if let current = shownPage(navigation.controller), current.isSame(page) {
             navigation.controller.scrollup(force: true)
@@ -49,6 +58,10 @@ enum PlumaMusicScreens {
     }
 
     static func closePage(_ page: PlumaMusicPage, context: any AccountContextProtocol) {
+        if let window = PlumaMusicContext.get(context).window {
+            window.close(page)
+            return
+        }
         let navigation = context.bindings.rootNavigation()
         if let current = shownPage(navigation.controller), current.isSame(page) {
             navigation.back()

@@ -42,3 +42,27 @@ test "a failure is asked again" {
     tap("retry")
     expectCall("plumaMusic.retry", args: ["page"])
 }
+
+test "an album is downloaded, sent and leads to its artist" {
+    tap("download")
+    expectCall("plumaMusic.download", args: ["album:3"])
+    tap("share")
+    expectCall("plumaMusic.share", args: ["album:3"])
+    tap("pageSubtitle")
+    expectCall("plumaMusic.open", args: ["artist:1"])
+}
+
+test "the wide page has its own way back and the menu of a row" {
+    scenario("wide")
+    tap("goBack")
+    expectCall("plumaMusic.back")
+    expect(element("rowMore-track:1").visible)
+}
+
+test "all the downloads go only after a yes" {
+    scenario("downloads")
+    handle("barButton", args: ["removeDownloads"])
+    expectCall("plumaMusic.removeDownloads", count: 0)
+    handle("downloadsRemoved")
+    expectCall("plumaMusic.removeDownloads")
+}

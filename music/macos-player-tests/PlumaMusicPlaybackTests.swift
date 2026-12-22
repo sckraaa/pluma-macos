@@ -2,30 +2,44 @@
 import TelegramCore
 import XCTest
 
-final class PlumaMusicWaitingTests: XCTestCase {
-    func testPreparingIsAskedAgain() {
-        var waiting = PlumaMusicWaiting(startTime: 100.0)
-        XCTAssertEqual(waiting.decide(error: .preparing, now: 108.0), .retry(after: 1.0))
-        XCTAssertEqual(waiting.decide(error: .preparing, now: 117.0), .retry(after: 2.0))
-        XCTAssertEqual(waiting.decide(error: .limitExceeded(7), now: 118.0), .retry(after: 7.0))
-        // Not for ever.
-        XCTAssertEqual(waiting.decide(error: .preparing, now: 279.0), .fail(.preparing))
+final class PlumaMusicMomentTests: XCTestCase {
+    func testDuration() {
+        XCTAssertEqual(plumaMusicDurationText(0), "0:00")
+        XCTAssertEqual(plumaMusicDurationText(187), "3:07")
+        XCTAssertEqual(plumaMusicDurationText(3765), "1:02:45")
+        XCTAssertEqual(plumaMusicDurationText(-5), "0:00")
     }
 
-    func testAGoneTrackIsNotAskedAgain() {
-        var waiting = PlumaMusicWaiting(startTime: 0.0)
-        XCTAssertEqual(waiting.decide(error: .trackUnavailable, now: 1.0), .fail(.trackUnavailable))
-        XCTAssertEqual(waiting.decide(error: .notFound, now: 1.0), .fail(.notFound))
+    func testTheLineOffersThePlaceThePersonIsAt() {
+        var state = PlumaMusicMoment.State(duration: 201, seconds: nil, offered: 72)
+        XCTAssertNil(state.seconds)
+        XCTAssertEqual(state.shown, 72)
+        state.toggle()
+        XCTAssertEqual(state.seconds, 72)
+        state.toggle()
+        XCTAssertNil(state.seconds)
+        XCTAssertEqual(state.shown, 72)
     }
 
-    func testAnUnreachableSectionIsGivenUpSoon() {
-        var waiting = PlumaMusicWaiting(startTime: 0.0)
-        XCTAssertEqual(waiting.decide(error: .unavailable, now: 1.0), .retry(after: 2.0))
-        XCTAssertEqual(waiting.decide(error: .unavailable, now: 3.0), .retry(after: 4.0))
-        XCTAssertEqual(waiting.decide(error: .preparing, now: 8.0), .retry(after: 1.0))
-        XCTAssertEqual(waiting.decide(error: .unavailable, now: 9.0), .retry(after: 2.0))
-        XCTAssertEqual(waiting.decide(error: .unavailable, now: 12.0), .retry(after: 4.0))
-        XCTAssertEqual(waiting.decide(error: .unavailable, now: 17.0), .fail(.unavailable))
+    func testMovingChoosesAndNeverLeavesTheTrack() {
+        var state = PlumaMusicMoment.State(duration: 201, seconds: nil)
+        XCTAssertTrue(state.move(to: 0.5))
+        XCTAssertEqual(state.seconds, 100)
+        XCTAssertFalse(state.move(to: 0.5001))
+        XCTAssertTrue(state.move(to: 7.0))
+        // The server takes no moment at or past the end.
+        XCTAssertEqual(state.seconds, 200)
+        XCTAssertEqual(state.share, 1.0)
+        XCTAssertTrue(state.move(to: -1.0))
+        XCTAssertEqual(state.seconds, 0)
+    }
+
+    func testAForwardedMomentIsKept() {
+        let state = PlumaMusicMoment.State(duration: 100, seconds: 30, offered: 90)
+        XCTAssertEqual(state.seconds, 30)
+        XCTAssertEqual(state.shown, 30)
+        // A record without a length still has a line.
+        XCTAssertEqual(PlumaMusicMoment.State(duration: 0, seconds: 5).shown, 1)
     }
 }
 

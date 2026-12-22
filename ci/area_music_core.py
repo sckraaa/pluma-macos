@@ -5,14 +5,13 @@ section's messages (tasks 142 and 143 of the server repository, ADR 0077).
   (its media, updates, privacy key) are pluma-ios's core patch, which runs
   first at PLUMA_IOS_REF: the edits here use it, and both patch and verify
   check that the core has every line of the server's file
-  (music/schema/pluma_own.tl, ci/music_schema.py).
+  (music/schema/pluma_own.tl, ci/music_schema.py) and the files the app's part
+  of the section calls (CORE_FILES).
 - The params of initConnection of the two processes that connect, the app and
   its share extension, name what this app reads: pluma_cdn, large files over
   HTTPS from the server's CDN (ADR 0071; the core has had the code, the app did
   not say so), and pluma_music, the section's constructors, once PLUMA_MUSIC of
   config/app.env lets it.
-- Until the section's bubble is there (task 150), its messages show as what
-  they are to this build: unsupported.
 """
 from plumatree import PatchError
 
@@ -21,11 +20,10 @@ import music_schema
 API_CONFIG = "packages/ApiCredentials/Sources/ApiCredentials/Config.swift"
 APP_DELEGATE = "Telegram-Mac/app/AppDelegate.swift"
 SHARE_CONTROLLER = "TelegramShare/ShareViewController.swift"
-MESSAGE_ELIGIBILITY = "packages/ChatUI/Sources/ChatUI/ChatMessageEligibility.swift"
-PULL_TEXT = "packages/MessageTextUtils/Sources/MessageTextUtils/PullText.swift"
 CORE = "submodules/telegram-ios/submodules"
 CORE_SCHEME = f"{CORE}/TelegramApi/swift_scheme.tl"
-CORE_MEDIA = f"{CORE}/TelegramCore/Sources/PlumaMusic/PlumaMusicMedia.swift"
+CORE_FILES = tuple(f"{CORE}/TelegramCore/Sources/PlumaMusic/{name}.swift" for name in (
+    "PlumaMusicMedia", "PlumaMusicRequests", "PlumaMusicPlayback", "PlumaMusicOffline", "PlumaListening"))
 
 # Both processes make their params with a signal on a background queue, for the
 # signature of the app takes a while to read: the network starts without any,
@@ -73,19 +71,6 @@ def params_new(c):
             "    }\n")
 
 
-# (file, old, new, count)
-MESSAGE_EDITS = (
-    (MESSAGE_ELIGIBILITY,
-     "        !message.text.isEmpty && message.anyMedia is TelegramMediaUnsupported\n",
-     "        // pluma: the Music section's media have no bubble of their own yet (task 143).\n"
-     "        !message.text.isEmpty && (message.anyMedia is TelegramMediaUnsupported || message.anyMedia is PlumaMusicMedia)\n", 1),
-    (MESSAGE_ELIGIBILITY,
-     "        if message.anyMedia is TelegramMediaUnsupported {\n            return true\n        }\n",
-     "        if message.anyMedia is TelegramMediaUnsupported || message.anyMedia is PlumaMusicMedia { // pluma: see above\n            return true\n        }\n", 1),
-    (PULL_TEXT,
-     "        case _ as TelegramMediaUnsupported:\n",
-     "        case _ as TelegramMediaUnsupported, _ as PlumaMusicMedia: // pluma: no text of their own yet (task 143)\n", 1),
-)
 # Every process that connects: (file, text, count). The app's lab
 # (LoomParityLab.swift) has an engine that is never online.
 PARAMS_SITES = (
@@ -100,7 +85,7 @@ LAB_ENGINE = "networkEngineFactory: LabOfflineEngineFactory("
 
 def edits(c):
     return (tuple((rel, params_signal(indent, False), params_signal(indent, True), 1) for indent, rel in PARAMS_SIGNALS)
-            + ((API_CONFIG, PARAMS_OLD, params_new(c), 1),) + MESSAGE_EDITS)
+            + ((API_CONFIG, PARAMS_OLD, params_new(c), 1),))
 
 
 def verify_core(tree):
@@ -109,9 +94,13 @@ def verify_core(tree):
         missing = music_schema.missing(tree.read(CORE_SCHEME))
     except music_schema.SchemaError as e:
         raise PatchError(str(e)) from None
-    if missing or not tree.exists(CORE_MEDIA):
+    if missing:
         raise PatchError(f"{CORE_SCHEME}: {len(missing)} lines of music/schema/pluma_own.tl are not there; "
                          "the core patch (PLUMA_IOS_REF, upstream.env) is older than the Music section's core, or another")
+    absent = [rel.rpartition("/")[2] for rel in CORE_FILES if not tree.exists(rel)]
+    if absent:
+        raise PatchError(f"the core has no {', '.join(absent)}: the core patch (PLUMA_IOS_REF, upstream.env) is older than "
+                         "what the Music section of this app calls")
 
 
 def verify_app(tree, c):

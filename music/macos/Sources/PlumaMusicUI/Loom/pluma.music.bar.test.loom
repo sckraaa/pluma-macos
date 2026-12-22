@@ -1,0 +1,21 @@
+test "the controls run the player" {
+    tap("play")
+    expectCall("plumaMusic.control", args: ["play"])
+    tap("next")
+    expectCall("plumaMusic.control", args: ["next"])
+    tap("shuffle")
+    expectCall("plumaMusic.control", args: ["shuffle"])
+    tap("forward")
+    expectCall("plumaMusic.share", args: ["track:1"])
+    tap("close")
+    expectCall("plumaMusic.control", args: ["close"])
+}
+
+test "the name, the words and the queue open the full player" {
+    tap("now")
+    expectCall("plumaMusic.openPlayer", args: [""])
+    tap("words")
+    expectCall("plumaMusic.openPlayer", args: ["lyrics"])
+    tap("queue")
+    expectCall("plumaMusic.openPlayer", args: ["queue"])
+}

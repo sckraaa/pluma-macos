@@ -57,13 +57,6 @@ final class PlumaMusicHomeLayoutTests: XCTestCase {
 }
 
 final class PlumaMusicTextTests: XCTestCase {
-    func testDuration() {
-        XCTAssertEqual(plumaMusicDurationText(0), "0:00")
-        XCTAssertEqual(plumaMusicDurationText(187), "3:07")
-        XCTAssertEqual(plumaMusicDurationText(3765), "1:02:45")
-        XCTAssertEqual(plumaMusicDurationText(-5), "0:00")
-    }
-
     func testRecentSearches() {
         XCTAssertEqual(PlumaMusicRecentSearches.adding("  ", to: ["a"]), ["a"])
         XCTAssertEqual(PlumaMusicRecentSearches.adding(" B ", to: ["a", "b"]), ["B", "a"])

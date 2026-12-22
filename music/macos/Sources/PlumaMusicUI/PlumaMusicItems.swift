@@ -1,3 +1,4 @@
+import AudioPlayerCore
 import LoomCore
 import SwiftSignalKit
 import TelegramCore
@@ -40,6 +41,8 @@ final class PlumaMusicItemStore {
             return .libraryPlaylists
         case "library:history":
             return .history
+        case "library:downloads":
+            return .downloads
         default:
             return pages[key]
         }
@@ -85,6 +88,7 @@ final class PlumaMusicItemStore {
             "key": .string("track:\(track.id)"),
             "title": .string(track.title),
             "subtitle": .string(track.performer),
+            "album": .string(track.album ?? ""),
             // The server learns the length of some recordings only when they are met again (radio).
             "duration": .string(track.duration > 0 ? plumaMusicDurationText(track.duration) : ""),
             "cover": .string(coverName(track.cover, .row)),
@@ -96,6 +100,16 @@ final class PlumaMusicItemStore {
 
     func records(_ tracks: [PlumaMusicTrack], saved: PlumaMusicLibrary.Ids) -> Value {
         return .list(tracks.map { record($0, saved: saved) })
+    }
+
+    /// An album or a playlist kept on this Mac.
+    func record(_ content: PlumaMusicOfflineContent) -> Value {
+        switch content {
+        case let .album(album):
+            return record(album)
+        case let .playlist(playlist):
+            return record(playlist)
+        }
     }
 
     private func card(_ page: PlumaMusicPage, key: String? = nil, title: String, subtitle: String, kind: String, cover: TelegramMediaImage?, icon: String, round: Bool = false, colors: [UInt32]? = nil) -> Value {

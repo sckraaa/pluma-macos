@@ -11,12 +11,14 @@ repository, ADR 0077 sections 10 and 11): (file, old, new, count).
 """
 
 PLAYER = "packages/AudioPlayerCore/Sources/AudioPlayerCore/AudioPlayerController.swift"
+EXPANSION = "packages/MessageUtils/Sources/MessageUtils/SharedMediaExpansion.swift"
 PLAYER_BAR = "packages/AudioPlayerUI/Sources/AudioPlayerUI/InlineAudioPlayerView.swift"
 PLAYER_LIST = "packages/AudioPlayerUI/Sources/AudioPlayerUI/AudioPlayerListLoomLibrary.swift"
 PLAYER_LIST_DOCUMENT = "packages/AudioPlayerUI/Sources/AudioPlayerUI/Loom/audio.playerlist.loom"
 LOOM_LIBRARIES = "packages/LoomTelegram/Sources/LoomTelegram/TelegramLibraries.swift"
 APP_ACTIONS = "Telegram-Mac/packages-integration/hooks/AppActionsInstall.swift"
 MAIN_VIEW = "Telegram-Mac/app/MainViewController.swift"
+LOOM_INSTALL = "Telegram-Mac/packages-integration/hooks/LoomUIInstall.swift"
 
 # What a queue in another file of the module needs of the player: its place
 # in the items, its generation of a playback, the state it sets while there is
@@ -35,9 +37,11 @@ PLAYER_EDITS = (
     (PLAYER, "    fileprivate var pullItems:[APItem] {\n", "    var pullItems:[APItem] { // pluma\n", 1),
     (PLAYER, "    fileprivate func dequeueCurrent() {\n", "    func dequeueCurrent() { // pluma\n", 1),
     (PLAYER, "    fileprivate func play(with item:APSongItem) {\n",
-     "    // pluma: where an item begins, in seconds.\n"
+     "    // pluma: where the next item begins, in seconds: once.\n"
+     "    var plumaNextPosition: Double?\n"
      "    func plumaStartPosition(_ item: APSongItem) -> Double? {\n"
-     "        return nil\n"
+     "        defer { plumaNextPosition = nil }\n"
+     "        return plumaNextPosition\n"
      "    }\n"
      "\n"
      "    func play(with item:APSongItem) { // pluma\n", 1),
@@ -51,6 +55,85 @@ PLAYER_EDITS = (
      "        }\n", 1),
 )
 
+# The music of a chat: its messages with a track are music files to the player,
+# whose documents PlumaMusicChatTracks asks for (task 150).
+CHAT_QUEUE_EDITS = (
+    (PLAYER,
+     "        let messageFilter = self.messageFilter\n        let apply:",
+     "        let messageFilter = self.messageFilter\n"
+     "        let plumaTracks = (self as? APChatMusicController)?.plumaTracks // pluma\n"
+     "        let apply:", 1),
+    (PLAYER,
+     "where messageFilter?(viewEntry.message) ?? true {\n"
+     "                        let messages = tags.contains(.music) ? expandSharedMediaMessages([viewEntry.message], where: sharedMediaPredicate(for: tags)) : [viewEntry.message]\n",
+     "where messageFilter?(viewEntry.message) ?? true {\n"
+     "                        let messages = tags.contains(.music) ? expandSharedMediaMessages([plumaTracks?.message(viewEntry.message) ?? viewEntry.message], where: sharedMediaPredicate(for: tags)) : [viewEntry.message] // pluma\n", 1),
+    (PLAYER,
+     "                entries.append(.song(message))\n            }\n            apply = ",
+     "                entries.append(.song(plumaTracks?.message(message) ?? message)) // pluma\n            }\n            apply = ", 1),
+    (PLAYER,
+     "            self?.merge(with: transition)\n\n            if isFirst {\n",
+     "            plumaTracks?.prepare(transition) // pluma\n"
+     "            self?.merge(with: transition)\n\n            if isFirst {\n", 1),
+    (PLAYER,
+     "    fileprivate override var tags: MessageTags {\n        return .music\n    }\n",
+     "    // pluma: the section's tracks among the messages (task 150).\n"
+     "    private(set) lazy var plumaTracks = PlumaMusicChatTracks(controller: self, source: PlumaMusicPlayerSource(engine: context.engine))\n"
+     "\n"
+     "    override func plumaStartPosition(_ item: APSongItem) -> Double? {\n"
+     "        return super.plumaStartPosition(item) ?? plumaTracks.startPosition(item)\n"
+     "    }\n"
+     "    override func play(with item: APSongItem) {\n"
+     "        if !plumaTracks.waits(for: item) {\n"
+     "            super.play(with: item)\n"
+     "        }\n"
+     "    }\n"
+     "    public override func play() -> Bool {\n"
+     "        return plumaTracks.play() || super.play()\n"
+     "    }\n"
+     "    public override func stop() {\n"
+     "        plumaTracks.stopped()\n"
+     "        super.stop()\n"
+     "    }\n"
+     "    public override func complete() {\n"
+     "        plumaTracks.ended()\n"
+     "        super.complete()\n"
+     "    }\n"
+     "    public override func cleanup() {\n"
+     "        plumaTracks.ended()\n"
+     "        super.cleanup()\n"
+     "    }\n"
+     "    public override func audioPlayerDidFinishPlaying() {\n"
+     "        plumaTracks.willGoOn()\n"
+     "        super.audioPlayerDidFinishPlaying()\n"
+     "    }\n"
+     "    @discardableResult public override func next() -> Bool {\n"
+     "        plumaTracks.willGoOn()\n"
+     "        return super.next()\n"
+     "    }\n"
+     "    @discardableResult public override func prev() -> Bool {\n"
+     "        plumaTracks.willGoOn()\n"
+     "        return super.prev()\n"
+     "    }\n"
+     "\n"
+     "    fileprivate override var tags: MessageTags {\n        return .music\n    }\n", 1),
+    # A track in the lists of a chat's music, and in the player's list of them.
+    (EXPANSION,
+     "public func expandSharedMediaMessages(_ messages: [Message], where predicate: (Media) -> Bool, reverseMedia: Bool = false) -> [Message] {\n"
+     "    var result: [Message] = []\n"
+     "    for message in messages {\n",
+     "public func expandSharedMediaMessages(_ messages: [Message], where predicate: (Media) -> Bool, reverseMedia: Bool = false) -> [Message] {\n"
+     "    var result: [Message] = []\n"
+     "    for message in messages {\n"
+     "        if message.plumaTrackMedia != nil { // pluma: a music file to the lists and the player\n"
+     "            let track = message.withPlumaTrackAsFile()\n"
+     "            if track.media.contains(where: predicate) {\n"
+     "                result.append(track)\n"
+     "            }\n"
+     "            continue\n"
+     "        }\n", 1),
+)
+
 # The bar: the music's own speed, what it says while the server gets a
 # recording, its list; a track is no message to go to.
 BAR_EDITS = (
@@ -60,7 +143,7 @@ BAR_EDITS = (
      "    private var chromeState: APController.State?\n    private var chromeWaiting: String? // pluma\n", 1),
     (PLAYER_BAR,
      "        if chromeSong == songID, chromeState == state,\n",
-     "        let waiting = (controller as? PlumaMusicPlayerController)?.waitingText // pluma\n"
+     "        let waiting = (controller as? PlumaMusicTrackPlayer)?.waitingText // pluma\n"
      "        if chromeSong == songID, chromeState == state, chromeWaiting == waiting,\n", 1),
     (PLAYER_BAR, "        chromeState = state\n", "        chromeState = state\n        chromeWaiting = waiting\n", 1),
     (PLAYER_BAR,
@@ -70,16 +153,16 @@ BAR_EDITS = (
      "        guard let window = _window, let context = self.context else { return }\n",
      "        guard let window = _window, let context = self.context else { return }\n"
      "        if let controller = controller as? PlumaMusicPlayerController { // pluma\n"
-     "            if case let .song(message)? = controller.currentSong?.entry, let playlist = audioPlayerListLoomController(context: controller.context, player: controller, source: .chat(message.id.peerId, MessageIndex(message), [])) {\n"
-     "                showModal(with: playlist, for: window)\n"
+     "            if controller.context.peerId == context.peerId {\n"
+     "                AppActions.perform(.plumaMusicOpenPlayer, context)\n"
      "            }\n"
      "            return\n"
      "        }\n", 1),
     (PLAYER_BAR,
      "    private func gotoMessage() {\n",
      "    private func gotoMessage() {\n"
-     "        if controller is PlumaMusicPlayerController { // pluma\n"
-     "            showAudioPlayerList()\n"
+     "        if let controller = controller as? PlumaMusicTrackPlayer, controller.currentTrack != nil, let context, context.peerId == controller.context.peerId { // pluma\n"
+     "            AppActions.perform(.plumaMusicOpenPlayer, context)\n"
      "            return\n"
      "        }\n", 1),
 )
@@ -112,23 +195,28 @@ LIST_EDITS = (
      "                    let duration = file.duration.flatMap { mode == \"music\" && $0 < 1 ? nil : Int(exactly: $0.rounded(.towardZero)) }\n", 1),
     (PLAYER_LIST,
      "                \"saveId\": savedReference(song).map",
-     "                \"saveId\": player is PlumaMusicPlayerController ? .null : savedReference(song).map", 1),
+     "                // pluma: the profile keeps files of the messenger, and a track of the catalog is none.\n"
+     "                \"saveId\": (player as? PlumaMusicTrackPlayer)?.currentTrack != nil ? .null : savedReference(song).map", 1),
+    (PLAYER_LIST,
+     "                    \"saveId\": .string(String(file.fileId.id)),\n",
+     "                    \"saveId\": file.resource is EmptyMediaResource ? .null : .string(String(file.fileId.id)), // pluma: a track of the catalog has none\n", 1),
     (PLAYER_LIST_DOCUMENT,
      "func heading(data) = data.mode == \"chat\"",
      "func heading(data) = data.mode == \"music\" ? l10n(\"Pluma.Music.Title\") : data.mode == \"chat\"", 1),
     (PLAYER_LIST_DOCUMENT,
      "        .onMenu { emit(\"trackMenu\", item.id, item.saveId) }\n",
-     "        .onMenu { if tracks.mode != \"music\" { emit(\"trackMenu\", item.id, item.saveId) } }\n", 1),
+     "        .onMenu { if tracks.mode != \"music\" && item.saveId != nil { emit(\"trackMenu\", item.id, item.saveId) } }\n", 1),
 )
 
 LOOM_EDITS = (
     (LOOM_LIBRARIES,
      "    public static let declarations: [LoomLibrary] = [\n",
-     "    public static let declarations: [LoomLibrary] = [\n        plumaMusic,\n", 1),
+     "    public static let declarations: [LoomLibrary] = [\n        plumaMusic,\n        plumaMusicAttach,\n        plumaMusicApp,\n        plumaMoment,\n", 1),
 )
 
 APP_EDITS = (
     (APP_ACTIONS, "import NewsUI\n", "import NewsUI\nimport PlumaMusicUI\nimport AudioPlayerCore\n", 1),
+    (LOOM_INSTALL, "import StoriesUI\n", "import StoriesUI\nimport PlumaMusicUI\n", 1),
     (APP_ACTIONS,
      "    AppActions.register(.blockedPeersOpenPeerInfo) { context, input in\n",
      "    // pluma: the Music section (task 144).\n"
@@ -141,6 +229,43 @@ APP_EDITS = (
      "    AppActions.register(.plumaMusicOpenProfile) { context, _ in\n"
      "        guard let context = context as? AccountContext else { return }\n"
      "        PeerInfoController.push(navigation: context.bindings.rootNavigation(), context: context, peerId: context.peerId, shake: false)\n"
+     "    }\n"
+     "    AppActions.register(.plumaMusicShare) { context, media in\n"
+     "        if let modal = ShareModalController(PlumaMusicShareObject(context, media: media)) {\n"
+     "            showModal(with: modal, for: context.window)\n"
+     "        }\n"
+     "    }\n"
+     "    AppActions.register(.plumaMusicSend) { context, track in\n"
+     "        if let modal = ShareModalController(PlumaMusicShareObject(context, media: TelegramMediaPlumaTrack(track: track, startTimestamp: nil))) {\n"
+     "            showModal(with: modal, for: context.window)\n"
+     "        }\n"
+     "    }\n"
+     "    AppActions.register(.plumaMusicShowClip) { context, input in\n"
+     "        guard let context = context as? AccountContext else { return }\n"
+     "        let (file, track) = input\n"
+     "        let id = MessageId(peerId: context.peerId, namespace: Namespaces.Message.Local, id: Int32(truncatingIfNeeded: track.id & 0x7fffffff))\n"
+     "        let message = Message(file, stableId: UInt32(truncatingIfNeeded: id.id), messageId: id)\n"
+     "        showGalleryMedia(context: context, medias: [file], parent: message, firstIndex: 0)\n"
+     "    }\n"
+     "    AppActions.register(.plumaMusicOpenMessage) { context, message in PlumaMusic.openMessage(message, context: context) }\n"
+     "    AppActions.register(.plumaMusicIsAvailable) { context, _ in PlumaMusic.isAvailable(context: context) }\n"
+     "    AppActions.register(.plumaMusicTryMoment) { context, input in PlumaMusic.tryMoment(context: context, track: input.0, position: input.1) }\n"
+     "    AppActions.register(.plumaMusicEndTrying) { context, _ in PlumaMusic.endTrying(context: context) }\n"
+     "    AppActions.register(.plumaMusicListened) { context, _ in PlumaMusic.listened(context: context) }\n"
+     "    AppActions.register(.plumaMusicListening) { context, peerId in PlumaMusic.listening(context: context, peerId: peerId) }\n"
+     "    AppActions.register(.plumaMusicPlay) { context, track in PlumaMusic.play(context: context, track: track) }\n"
+     "    AppActions.register(.plumaMusicOpenPlayer) { context, _ in PlumaMusic.openPlayer(context: context) }\n"
+     "    AppActions.register(.plumaMusicAttach) { context, interaction in\n"
+     "        PlumaMusic.attach(context: context, isSingle: interaction.presentation.slowMode != nil, send: { [weak interaction] media, comment in\n"
+     "            guard let interaction else { return }\n"
+     "            if !comment.isEmpty {\n"
+     "                _ = Sender.enqueue(input: ChatTextInputState(inputText: comment), context: context, peerId: interaction.peerId, replyId: nil, threadId: interaction.chatLocation.threadId).start()\n"
+     "            }\n"
+     "            // One by one: tracks have no album of their own, and the server takes none.\n"
+     "            for item in media {\n"
+     "                interaction.sendMedias([item], ChatTextInputState(), false, nil, false, nil, false, nil, false)\n"
+     "            }\n"
+     "        })\n"
      "    }\n"
      "    AppActions.register(.blockedPeersOpenPeerInfo) { context, input in\n", 1),
     (MAIN_VIEW, "import NewsUI\n", "import NewsUI\nimport PlumaMusicUI\n", 1),
@@ -212,33 +337,26 @@ APP_EDITS = (
     (MAIN_VIEW,
      "        self.news = NewsController(context)\n",
      "        self.news = NewsController(context)\n        self.music = PlumaMusicController(context) // pluma\n", 1),
+    # The section takes the whole of a window of two columns, and gives way to
+    # what opens in the column of the chats.
+    (MAIN_VIEW,
+     "        layoutDisposable.set(context.layoutValue.start(next: { [weak self] state in\n            guard let `self` = self else {\n                return\n            }\n",
+     "        music.leave = { [weak self] in // pluma\n"
+     "            guard let self else { return }\n"
+     "            self.tabController.select(index: self.chatIndex)\n"
+     "        }\n"
+     "        layoutDisposable.set(context.layoutValue.start(next: { [weak self] state in\n            guard let `self` = self else {\n                return\n            }\n"
+     "            self.music.setWide(state == .dual) // pluma\n", 1),
+    (MAIN_VIEW,
+     "        defer { entertainmentSidebarNavigationChanged?() }\n",
+     "        defer { entertainmentSidebarNavigationChanged?() }\n        music.rootWillChange() // pluma\n", 1),
+    (LOOM_INSTALL,
+     "    libraries.implementAction(\"ui.confirm\") { args, call in\n",
+     "    PlumaMusic.implement(libraries, account: { account($0) }) // pluma\n"
+     "    libraries.implementAction(\"ui.confirm\") { args, call in\n", 1),
     (MAIN_VIEW,
      "        newsTabDisposable.dispose()\n",
      "        newsTabDisposable.dispose()\n        musicTabDisposable.dispose() // pluma\n", 1),
 )
 
-EDITS = PLAYER_EDITS + BAR_EDITS + LIST_EDITS + LOOM_EDITS + APP_EDITS
-
-# The part of the core the section's requests are, and the way a track's
-# document is read again. They are pluma-ios's (music/core/PlumaMusicRequests.swift
-# and MUSIC_CORE_EDITS of its patch), newer than PLUMA_IOS_REF: when that
-# commit has them, the patch stops, and music/macos-core and these edits go.
-CORE_REQUESTS = "submodules/telegram-ios/submodules/TelegramCore/Sources/PlumaMusic/PlumaMusicRequests.swift"
-FETCHED_MEDIA = "submodules/telegram-ios/submodules/TelegramCore/Sources/Network/FetchedMediaResource.swift"
-CORE_EDITS = (
-    (FETCHED_MEDIA,
-     "final class MediaReferenceRevalidationContext {\n",
-     "final class MediaReferenceRevalidationContext {\n"
-     "    let plumaMusicFiles = PlumaMusicFiles() // pluma: the documents of tracks (task 144).\n", 1),
-    (FETCHED_MEDIA,
-     "    var updatedReference = info.reference\n"
-     "    if case let .media(media, resource) = updatedReference {\n"
-     "        if case let .message(messageReference, mediaValue) = media {\n",
-     "    // pluma: a track of the Music section (task 144).\n"
-     "    if case let .media(media, _) = info.reference, let result = plumaRevalidatedTrackFile(network: network, files: revalidationContext.plumaMusicFiles, media: media.media, resource: resource) {\n"
-     "        return result\n"
-     "    }\n"
-     "    var updatedReference = info.reference\n"
-     "    if case let .media(media, resource) = updatedReference {\n"
-     "        if case let .message(messageReference, mediaValue) = media {\n", 1),
-)
+EDITS = PLAYER_EDITS + CHAT_QUEUE_EDITS + BAR_EDITS + LIST_EDITS + LOOM_EDITS + APP_EDITS

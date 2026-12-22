@@ -12,7 +12,9 @@ repository, ADR 0077 sections 10 and 11).
   files go beside that module's own (PARTS): the queue of the section in the
   app's player, and the declarations of the functions its Loom documents call.
 - The edits that let them in, put the section's tab in the place of News and
-  show its queue in the player's bar are in ci/area_music_edits.py.
+  show its queue in the player's bar are in ci/area_music_edits.py; those that
+  show its music in the chats, the lists and the settings in
+  ci/area_music_chat.py.
 - Its texts are keys of music/strings.json, the table of the five clients,
   which go into the English strings; the server's language pack has the other
   languages (pkg/langpack own.json and patchkeys.json, macos).
@@ -21,6 +23,7 @@ repository, ADR 0077 sections 10 and 11).
 """
 from plumatree import PatchError
 
+import area_music_chat
 import area_music_edits as edits
 import music as music_catalog
 
@@ -31,14 +34,17 @@ STRINGS = "Telegram-Mac/en.lproj/Localizable.strings"
 # A Loom document has Swift's comments and strings, interpolation included; the
 # strings of a JSON fixture are read by the same rules.
 READERS = {".swift": "swift", ".loom": "swift", ".json": "swift"}
-# The directories of music/ whose files join a module of upstream's or of the
-# core, and where they go.
+# The directories of music/ whose files join a module of upstream's, and where
+# they go.
 PARTS = (
     ("macos-player", "packages/AudioPlayerCore/Sources/AudioPlayerCore"),
     ("macos-player-tests", "packages/AudioPlayerCore/Tests/AudioPlayerCoreTests"),
     ("macos-loom", "packages/LoomTelegram/Sources/LoomTelegram"),
-    ("macos-core", edits.CORE_REQUESTS.rpartition("/")[0]),
+    ("macos-chat", "packages/ChatUI/Sources/ChatUI"),
+    ("macos-share", "packages/ShareUI/Sources/ShareUI"),
+    ("macos-settings", "packages/SettingsUI/Sources/SettingsUI"),
 )
+EDITS = edits.EDITS + area_music_chat.EDITS
 BUNDLED = ("en",)
 # A text with a parameter, which the table has no form for; the server's language
 # pack has it in every language (pkg/langpack own.json).
@@ -129,14 +135,11 @@ def patch(tree, c):
         path = base / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode("utf-8"))
-    if tree.exists(edits.CORE_REQUESTS):
-        raise PatchError(f"{edits.CORE_REQUESTS}: the core patch of PLUMA_IOS_REF has the section's requests now; "
-                         "remove music/macos-core and CORE_EDITS (ci/area_music_edits.py)")
     for rel, text in parts():
         if tree.exists(rel):
             raise PatchError(f"{rel}: already there; upstream has a file of that name")
         tree.path(rel).write_bytes(text.encode("utf-8"))
-    for rel, old, new, count in edits.EDITS + edits.CORE_EDITS:
+    for rel, old, new, count in EDITS:
         tree.replace(rel, old, new, count)
     for object_id in (BUILD_FILE_ID, FOLDER_ID, PRODUCT_ID):
         tree.expect(PROJECT, object_id, 0)
@@ -162,7 +165,7 @@ def verify(tree, c):
     for rel, text in parts():
         if not tree.exists(rel) or tree.read(rel) != text:
             raise PatchError(f"{rel}: not the file of music/")
-    for rel, old, new, count in edits.EDITS + edits.CORE_EDITS:
+    for rel, old, new, count in EDITS:
         found = tree.read(rel)
         if found.count(new) != count or (old not in new and old in found):
             raise PatchError(f"{rel}: an edit of the Music section is not there ({new.strip().splitlines()[-1][:80]!r})")

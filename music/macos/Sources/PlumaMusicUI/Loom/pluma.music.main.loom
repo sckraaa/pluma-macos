@@ -10,23 +10,30 @@ meta structuralAnimation = 0
 state size = ["width": 300, "height": 600]
 state radius = 8
 state bottomInset = 0
+state wide = false
+state buttons = 0
 state tab = 0
 state query = ""
 state searchFocused = false
 state term = ""
 state searchTab = 0
 state searchAttempt = 0
-state home = ["state": "loading", "picks": [], "shelves": []] from plumaMusic.home()
+state home = ["state": "loading", "picks": [], "shelves": [], "credit": "", "kept": false] from plumaMusic.home()
 state library = ["state": "loading", "items": []] from plumaMusic.library()
 state search = ["state": "idle", "tracks": [], "cards": [], "hasMore": false, "count": 0] from plumaMusic.search(term, searchTab, searchAttempt)
 state suggestions = [] from plumaMusic.suggestions(query)
 state recent = [] from plumaMusic.recentSearches()
 state playback = ["track": "", "phase": ""] from plumaMusic.playback()
+state downloads = [:] from plumaMusic.downloads()
 state starting = "" from plumaMusic.starting()
 state profile = ["avatar": ""] from plumaMusic.profile()
 state menuKey = ""
 state menuList = ""
 
+func inset() = wide ? 28 : 14
+func chartColumns() = wide ? clamp(floor((size.width - 56) / 330), 2, 4) : 3
+func chartWidth() = wide ? floor((size.width - 40) / chartColumns()) : clamp(size.width - 40, 240, 340)
+func cardSide(round) = wide ? (round ? 148 : 172) : (round ? 104 : 132)
 func isSearching() = searchFocused || query != ""
 func searchTitles() = [l10n("Pluma.Music.All"), l10n("Pluma.Music.Tracks"), l10n("Pluma.Music.Artists"), l10n("Pluma.Music.Albums"), l10n("Pluma.Music.Playlists")]
 
@@ -83,27 +90,27 @@ on picked(action) { plumaMusic.pick(action, menuKey, menuList) }
 
 component HomeShelf(shelf) {
     VStack(spacing: 0, alignment: .leading) {
-        MusicShelfTitle(title: shelf.title, key: shelf.key)
+        MusicShelfTitle(title: shelf.title, key: shelf.key, inset: inset(), big: wide)
         if shelf.kind == "chart" {
             ScrollView(.horizontal) {
-                HStack(spacing: 8, alignment: .top) {
-                    for column, c in slice(chunk(shelf.tracks, 4), 0, 3) key c {
+                HStack(spacing: wide ? 0 : 8, alignment: .top) {
+                    for column, c in slice(chunk(shelf.tracks, 4), 0, 4) key c {
                         VStack(spacing: 0) {
                             for row, i in slice(column, 0, 4) key row.key {
-                                MusicTrackRow(row: row, list: shelf.list, playback: playback, number: c * 4 + i + 1, inset: 6, separator: i < 3)
+                                MusicTrackRow(row: row, list: shelf.list, playback: playback, number: c * 4 + i + 1, inset: wide ? 8 : 6, separator: i < 3, downloads: downloads)
                             }
-                        }.frame(width: clamp(size.width - 40, 240, 340))
+                        }.frame(width: chartWidth())
                     }
-                }.padding(h: 8)
+                }.padding(h: wide ? 20 : 8)
             }.fillWidth()
         } else {
             ScrollView(.horizontal) {
-                List(.horizontal, spacing: 12) {
+                List(.horizontal, spacing: wide ? 18 : 12) {
                     for card in shelf.cards key card.key {
-                        MusicCard(card: card, side: card.round ? 104 : 132, busy: starting == card.key)
+                        MusicCard(card: card, side: cardSide(card.round), busy: starting == card.key)
                     }
-                }.padding(h: 14)
-            }.frame(height: shelf.height).fillWidth()
+                }.padding(h: inset())
+            }.frame(height: shelf.height + (wide ? 44 : 0)).fillWidth()
         }
     }.fillWidth()
 }
@@ -113,34 +120,39 @@ component HomeTab() {
         ScrollView {
             VStack(spacing: 0, alignment: .leading) {
                 if count(home.picks) > 0 {
-                    MusicShelfTitle(title: l10n("Pluma.Music.Home.TopPicks"))
+                    MusicShelfTitle(title: l10n("Pluma.Music.Home.TopPicks"), inset: inset(), big: wide)
                     ScrollView(.horizontal) {
-                        HStack(spacing: 12) {
-                            for card in slice(home.picks, 0, 6) key card.key { MusicHero(card: card) }
-                        }.padding(h: 14)
-                    }.frame(height: 168).fillWidth()
+                        HStack(spacing: wide ? 16 : 12) {
+                            for card in slice(home.picks, 0, 6) key card.key { MusicHero(card: card, width: wide ? 372 : 268, height: wide ? 208 : 168) }
+                        }.padding(h: inset())
+                    }.frame(height: wide ? 208 : 168).fillWidth()
                 }
                 for shelf in slice(home.shelves, 0, 12) key shelf.id { HomeShelf(shelf: shelf) }
                 if home.credit != "" {
-                    Text(home.credit).font(.caption).color(.secondary).padding(h: 14, top: 24).id("credit")
+                    Text(home.credit).font(.caption).color(.secondary).padding(h: inset(), top: 24).id("credit")
                 }
                 Spacer().frame(height: 24 + bottomInset)
             }.fillWidth()
         }.fillWidth().fillHeight().id("homeScroll")
+    } else if home.state == "failed" && home.kept {
+        VStack(spacing: 0, alignment: .center) {
+            MusicNotice(title: l10n("Pluma.Music.OfflineTitle"), text: l10n("Pluma.Music.OfflineText"), retry: true)
+            MusicButton(title: l10n("Pluma.Music.Downloaded"), icon: "download", id: "kept", filled: true).frame(width: 200).margin(bottom: 80 + bottomInset).onTap { plumaMusic.open("library:downloads") }
+        }.fillWidth().fillHeight()
     } else if home.state == "failed" {
         MusicNotice(title: l10n("Pluma.Music.Unavailable"), text: "", retry: true)
     } else if home.state == "empty" {
         MusicNotice(title: "", text: l10n("Pluma.Music.Empty"), retry: true)
     } else {
         VStack(spacing: 0, alignment: .leading) {
-            ShimmerBlock(radius: 6).frame(width: 170, height: 16).margin(leading: 14, top: 26)
+            ShimmerBlock(radius: 6).frame(width: 170, height: 16).margin(leading: inset(), top: 26)
             HStack(spacing: 12) {
-                for i in range(2) key i { ShimmerBlock(radius: 20).frame(width: 268, height: 168) }
-            }.margin(leading: 14, top: 12)
-            ShimmerBlock(radius: 6).frame(width: 190, height: 16).margin(leading: 14, top: 28)
+                for i in range(4) key i { ShimmerBlock(radius: 20).frame(width: wide ? 372 : 268, height: wide ? 208 : 168) }
+            }.margin(leading: inset(), top: 12)
+            ShimmerBlock(radius: 6).frame(width: 190, height: 16).margin(leading: inset(), top: 28)
             HStack(spacing: 12) {
-                for i in range(4) key i { ShimmerBlock(radius: 10).frame(width: 132, height: 132) }
-            }.margin(leading: 14, top: 12)
+                for i in range(8) key i { ShimmerBlock(radius: 10).frame(width: cardSide(false), height: cardSide(false)) }
+            }.margin(leading: inset(), top: 12)
             Spacer()
         }.fillWidth().fillHeight().clip().accessibility(l10n("VoiceOver.Common.Loading"), role: "staticText").id("loading")
     }
@@ -158,26 +170,50 @@ component LibraryLink(title, icon, key) {
     }.hoverColor("text@0.04").pressColor("text@0.08").id("open-" + key).accessibility(title, role: "button").onTap { plumaMusic.open(key) }
 }
 
+component LibraryTile(title, icon, key) {
+    HStack(spacing: 12) {
+        ZStack { MusicIcon(name: icon, side: 22, color: "accent") }.frame(width: 44, height: 44).background("accent@0.12").cornerRadius(10)
+        Text(title).font(size: 15, weight: .medium).color(.text).lineLimit(1)
+        Spacer()
+    }.padding(h: 12).frame(height: 68).background("text@0.05").cornerRadius(14, curve: "continuous").hoverColor("text@0.04").pressColor("text@0.08")
+        .id("open-" + key).accessibility(title, role: "button").onTap { plumaMusic.open(key) }
+}
+
 component LibraryTab() {
     ScrollView {
         VStack(spacing: 0, alignment: .leading) {
-            Spacer().frame(height: 6)
-            LibraryLink(title: l10n("Pluma.Music.Playlists"), icon: "playlist", key: "library:playlists")
-            LibraryLink(title: l10n("Pluma.Music.Artists"), icon: "artist", key: "library:artists")
-            LibraryLink(title: l10n("Pluma.Music.Albums"), icon: "album", key: "library:albums")
-            LibraryLink(title: l10n("Pluma.Music.Tracks"), icon: "note", key: "library:tracks")
-            LibraryLink(title: l10n("Pluma.Music.History"), icon: "history", key: "library:history")
+            if wide {
+                LazyGrid(minCellWidth: 230, spacing: 14) {
+                    for link in [["p", l10n("Pluma.Music.Playlists"), "playlist", "library:playlists"], ["r", l10n("Pluma.Music.Artists"), "artist", "library:artists"], ["a", l10n("Pluma.Music.Albums"), "album", "library:albums"], ["t", l10n("Pluma.Music.Tracks"), "note", "library:tracks"], ["h", l10n("Pluma.Music.History"), "history", "library:history"], ["d", l10n("Pluma.Music.Downloaded"), "download", "library:downloads"]] key link[0] {
+                        LibraryTile(title: link[1], icon: link[2], key: link[3])
+                    }
+                }.padding(h: 28, top: 20)
+            } else {
+                Spacer().frame(height: 6)
+                LibraryLink(title: l10n("Pluma.Music.Playlists"), icon: "playlist", key: "library:playlists")
+                LibraryLink(title: l10n("Pluma.Music.Artists"), icon: "artist", key: "library:artists")
+                LibraryLink(title: l10n("Pluma.Music.Albums"), icon: "album", key: "library:albums")
+                LibraryLink(title: l10n("Pluma.Music.Tracks"), icon: "note", key: "library:tracks")
+                LibraryLink(title: l10n("Pluma.Music.History"), icon: "history", key: "library:history")
+                LibraryLink(title: l10n("Pluma.Music.Downloaded"), icon: "download", key: "library:downloads")
+            }
             if library.state == "ready" && count(library.items) > 0 {
-                MusicShelfTitle(title: l10n("Pluma.Music.RecentlyAdded"))
-                Wrap(spacing: 12) {
-                    for card in slice(library.items, 0, 20) key card.key { MusicCard(card: card, side: floor((size.width - 40) / max(2, floor((size.width - 16) / 160)))) }
-                }.padding(h: 14).fillWidth()
+                MusicShelfTitle(title: l10n("Pluma.Music.RecentlyAdded"), inset: inset(), big: wide)
+                if wide {
+                    LazyGrid(minCellWidth: 172, spacing: 18, rowSpacing: 22) {
+                        for card in library.items key card.key { MusicCard(card: card, side: floor((size.width - 56 + 18) / max(1, floor((size.width - 56 + 18) / 190))) - 18) }
+                    }.padding(h: 28)
+                } else {
+                    Wrap(spacing: 12) {
+                        for card in slice(library.items, 0, 20) key card.key { MusicCard(card: card, side: floor((size.width - 40) / max(2, floor((size.width - 16) / 160)))) }
+                    }.padding(h: 14).fillWidth()
+                }
             } else if library.state == "ready" {
                 MusicNotice(title: l10n("Pluma.Music.Empty"), text: l10n("Pluma.Music.EmptyLibraryText"))
             } else if library.state == "failed" {
                 MusicNotice(title: l10n("Pluma.Music.Unavailable"), text: "", retry: true)
             } else if library.state == "loading" {
-                MusicLoadingRows(rows: 4)
+                MusicLoadingRows(rows: 4, inset: inset())
             }
             Spacer().frame(height: 24 + bottomInset)
         }.fillWidth()
@@ -189,7 +225,7 @@ component SearchPhrase(text, icon) {
         MusicIcon(name: icon, side: 16, color: "grayIcon")
         Text(text).font(size: 14).color(.text).lineLimit(1)
         Spacer()
-    }.padding(h: 16).frame(height: 38).fillWidth().hoverColor("text@0.04").pressColor("text@0.08").id("phrase-" + text)
+    }.padding(h: wide ? 28 : 16).frame(height: 38).fillWidth().hoverColor("text@0.04").pressColor("text@0.08").id("phrase-" + text)
         .accessibility(text, role: "button").onTap { emit("find", text, true) }
 }
 
@@ -206,13 +242,13 @@ component SearchPanel() {
                             Text(l10n("Pluma.Music.RecentSearches")).font(size: 13, weight: .medium).color(.secondary).lineLimit(1)
                             Spacer()
                             TextButton(title: l10n("SettingsSearch.Recent.Clear"), size: 13, padH: 4, padV: 4).id("clearRecent").onTap { plumaMusic.clearRecent() }
-                        }.padding(h: 16, top: 6, bottom: 4).fillWidth()
+                        }.padding(h: wide ? 28 : 16, top: 6, bottom: 4).fillWidth()
                         for text in slice(recent, 0, 20) key text { SearchPhrase(text: text, icon: "history") }
                     }
                 }.padding(bottom: 24 + bottomInset).fillWidth()
             }.fillWidth().fillHeight().id("phrases")
         } else {
-            TabStrip(tabs: searchTitles(), selected: searchTab, id: "searchTabs")
+            TabStrip(tabs: searchTitles(), selected: searchTab, left: wide ? 18 : 10, id: "searchTabs")
             if search.state == "failed" {
                 MusicNotice(title: l10n("Pluma.Music.Unavailable"), text: "", retry: true)
             } else if search.state == "loading" {
@@ -222,9 +258,9 @@ component SearchPanel() {
             } else {
                 ScrollView {
                     List(spacing: 0) {
-                        for card in search.top key card.key { CardRow(card: card) }
-                        for row in search.tracks key row.key { MusicTrackRow(row: row, list: "search", playback: playback) }
-                        for card in search.cards key card.key { CardRow(card: card) }
+                        for card in search.top key card.key { CardRow(card: card, inset: inset()) }
+                        for row in search.tracks key row.key { MusicTrackRow(row: row, list: "search", playback: playback, inset: inset(), downloads: downloads, width: wide ? size.width : 0) }
+                        for card in search.cards key card.key { CardRow(card: card, inset: inset()) }
                         if search.hasMore { HStack { Spinner() }.pixelCenter().frame(height: 44).fillWidth() }
                     }.padding(bottom: 24 + bottomInset).fillWidth()
                 }.fillWidth().grow().id("results").loadMore(id: "search", hasMore: search.hasMore, token: count(search.tracks) + count(search.cards))
@@ -235,30 +271,59 @@ component SearchPanel() {
 
 on select(id, index) { if id == "searchTabs" { searchTab = index } }
 
+component ProfileButton() {
+    ZStack {
+        if profile.avatar != "" { Image(profile.avatar).frame(width: 30, height: 30) }
+    }.frame(width: 30, height: 30).pressOpacity(0.7).id("profile").accessibility(l10n("Pluma.Music.MyProfile"), role: "button").onTap { plumaMusic.openProfile() }
+}
+
+component MusicSearch() {
+    SearchField(l10n("Pluma.Music.SearchHint"), text: $query).background(.card).border(.separator, 1, opacity: 0.75)
+        .loading(term != "" && search.state == "loading").frame(height: 30).fillWidth().id("search")
+        .onChange { emit("typed", newValue) }
+        .onFocus { emit("searchFocus", focused) }
+}
+
+component MusicTabs() {
+    Segments(titles: [l10n("Pluma.Music.Main"), l10n("Pluma.Music.Library")], selected: tab).fillWidth().id("tabs")
+        .disabled(isSearching()).onChange { tab = newValue }
+}
+
 VStack(spacing: 0) {
-    VStack(spacing: 0, alignment: .leading) {
-        ZStack {
-            Text(l10n("Pluma.Music.Title")).font(size: 14, weight: .medium).color(.text).lineLimit(1).id("title")
-            HStack(spacing: 0) {
+    if wide {
+        VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                HStack(spacing: 6) {
+                    MusicIcon(name: "back", side: 16, color: "accent")
+                    Text(l10n("Pluma.Music.Title")).font(size: 15, weight: .medium).color(.text).lineLimit(1)
+                }.padding(leading: 6, trailing: 10).frame(height: 32).cornerRadius(10).hoverColor("text@0.06").pressColor("text@0.1").id("goBack")
+                    .accessibility(l10n("VoiceOver.Common.Back"), role: "button").onTap { plumaMusic.back() }
+                VStack { MusicTabs() }.frame(width: 260, height: 40)
                 Spacer()
-                ZStack {
-                    if profile.avatar != "" { Image(profile.avatar).frame(width: 28, height: 28) }
-                }.frame(width: 28, height: 28).pressOpacity(0.7).id("profile").accessibility(l10n("Pluma.Music.MyProfile"), role: "button").onTap { plumaMusic.openProfile() }
-            }.padding(trailing: 14).fillWidth()
-        }.frame(height: 50).fillWidth()
-        SearchField(l10n("Pluma.Music.SearchHint"), text: $query).background(.card).border(.separator, 1, opacity: 0.75)
-            .loading(term != "" && search.state == "loading").frame(height: 30).fillWidth().margin(h: 10).id("search")
-            .onChange { emit("typed", newValue) }
-            .onFocus { emit("searchFocus", focused) }
-        ZStack {
-            Segments(titles: [l10n("Pluma.Music.Main"), l10n("Pluma.Music.Library")], selected: tab).padding(h: 10, v: 8).frame(height: 56).fillWidth().id("tabs")
-                .disabled(isSearching()).onChange { tab = newValue }
-        }.frame(height: isSearching() ? 10 : 56).fillWidth().opacity(isSearching() ? 0 : 1).clip()
-    }.fillWidth()
+                VStack { MusicSearch() }.frame(width: clamp(size.width * 0.3, 220, 360), height: 30)
+                ProfileButton()
+            }.padding(leading: max(18, buttons), trailing: 24).frame(height: 56).fillWidth()
+            Divider()
+        }.fillWidth().id("header")
+    } else {
+        VStack(spacing: 0, alignment: .leading) {
+            ZStack {
+                Text(l10n("Pluma.Music.Title")).font(size: 14, weight: .medium).color(.text).lineLimit(1).id("title")
+                HStack(spacing: 0) {
+                    Spacer()
+                    ProfileButton()
+                }.padding(trailing: 14).fillWidth()
+            }.frame(height: 50).fillWidth()
+            VStack { MusicSearch() }.frame(height: 30).fillWidth().margin(h: 10)
+            ZStack {
+                VStack { MusicTabs() }.padding(h: 10, v: 8).frame(height: 56).fillWidth()
+            }.frame(height: isSearching() ? 10 : 56).fillWidth().opacity(isSearching() ? 0 : 1).clip()
+        }.fillWidth()
+    }
     ZStack(alignment: .topLeading) {
         ZStack(alignment: .topLeading) {
             if tab == 0 { HomeTab() } else { LibraryTab() }
         }.fillWidth().fillHeight().opacity(isSearching() ? 0 : 1).disabled(isSearching())
         if isSearching() { SearchPanel() }
-    }.background(.background).cornerRadius(topLeading: radius, topTrailing: radius).clip().fillWidth().grow()
-}.fillWidth().fillHeight().geometry($size).id("musicRoot")
+    }.background(wide ? "card" : "background").cornerRadius(topLeading: radius, topTrailing: radius).clip().fillWidth().grow()
+}.background(wide ? "card" : "clear").fillWidth().fillHeight().geometry($size).id("musicRoot")

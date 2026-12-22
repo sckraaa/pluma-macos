@@ -152,13 +152,3 @@ public enum PlumaMusicRecentSearches {
         return Array(([query] + rest).prefix(self.limit))
     }
 }
-
-/// "3:07", "1:02:45".
-public func plumaMusicDurationText(_ seconds: Int32) -> String {
-    let seconds = max(0, Int(seconds))
-    let (hours, minutes, rest) = (seconds / 3600, seconds / 60 % 60, seconds % 60)
-    if hours > 0 {
-        return String(format: "%d:%02d:%02d", hours, minutes, rest)
-    }
-    return String(format: "%d:%02d", minutes, rest)
-}

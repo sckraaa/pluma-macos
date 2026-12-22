@@ -200,7 +200,7 @@ class WholePatchTest(unittest.TestCase):
             (area_features, area_features.edits(self.c)),
             (area_visual, area_visual._all_edits()),
             (area_calls, area_calls.EDITS),
-            (area_music, area_music.edits.EDITS + area_music.edits.CORE_EDITS),
+            (area_music, area_music.EDITS),
             (area_music_core, area_music_core.edits(self.c)),
         )
         for area, edits in areas:
@@ -272,7 +272,7 @@ class MusicTest(unittest.TestCase):
         (root / area_music.STRINGS).parent.mkdir(parents=True)
         (root / area_music.STRINGS).write_bytes(b"\xff\xfe" + self.STRINGS.encode("utf-16-le"))
         texts = {}
-        for rel, old, _, count in area_music.edits.EDITS + area_music.edits.CORE_EDITS:
+        for rel, old, _, count in area_music.EDITS:
             texts[rel] = texts.get(rel, "") + (old + "\n") * count
         for rel, text in texts.items():
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -364,20 +364,13 @@ class MusicTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             tree = self.tree(pathlib.Path(d))
             area_music.patch(tree, None)
-            for rel, old, new, _ in area_music.edits.EDITS + area_music.edits.CORE_EDITS:
+            for rel, old, new, _ in area_music.EDITS:
                 with self.subTest(file=rel, edit=new.strip()[:60]):
                     text = tree.read(rel)
                     tree.write(rel, text.replace(new, old, 1))
                     with self.assertRaisesRegex(PatchError, "an edit of the Music section is not there"):
                         area_music.verify(tree, None)
                     tree.write(rel, text)
-
-    def test_a_core_with_the_requests(self):
-        with tempfile.TemporaryDirectory() as d:
-            tree = self.tree(pathlib.Path(d))
-            tree.path(area_music.edits.CORE_REQUESTS).write_text("")
-            with self.assertRaisesRegex(PatchError, "remove music/macos-core"):
-                area_music.patch(tree, None)
 
     def test_project(self):
         with tempfile.TemporaryDirectory() as d:
@@ -410,7 +403,8 @@ class MusicCoreTest(unittest.TestCase):
             texts[rel] += "        let a = NetworkInitializationArguments(apiId: 1, appData: appData, )\n"
         texts[area_music_core.LAB] = self.LAB_TEXT
         texts[area_music_core.CORE_SCHEME] = area_music_core.music_schema.with_own("a#00000001 = A;\n\n---functions---\n\nb#00000002 = A;")
-        texts[area_music_core.CORE_MEDIA] = ""
+        for rel in area_music_core.CORE_FILES:
+            texts[rel] = ""
         texts["packages/Other/Sources/Other/A.swift"] = "let a = 1\n"
         for rel, text in texts.items():
             (root / rel).parent.mkdir(parents=True, exist_ok=True)

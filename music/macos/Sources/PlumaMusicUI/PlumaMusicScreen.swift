@@ -1,10 +1,13 @@
+import AudioPlayerCore
 import Foundation
 import InputDataUI
 import LoomCore
+import LoomNative
 import LoomTelegram
 import LoomUI
 import Postbox
 import ShortPeerRow
+import Strings
 import SwiftSignalKit
 import TGUIKit
 import TelegramContext
@@ -38,6 +41,13 @@ final class PlumaMusicScreen {
     /// The page of the screen, when it is one of the column on the right.
     let page: PlumaMusicPage?
     private let content: PlumaMusicPageContent?
+    /// The other albums of an album's artist, asked for once the album is there.
+    private var related: PlumaMusicValue<PlumaMusicArtistFull>?
+    private var relatedDisposable: Disposable?
+    private let relatedPromise = ValuePromise<Int>(0, ignoreRepeated: false)
+    private lazy var playerLibrary = PlumaMusicPlayerLibrary(music: music, store: store)
+    /// Goes back in the section's window; in the column of the chats the app's own bar does.
+    var back: (() -> Void)?
     /// The tracks being added to a playlist.
     private let tracksToAdd: [PlumaMusicTrack]
     /// The playlist whose form this is; nil makes a new one.
@@ -72,6 +82,7 @@ final class PlumaMusicScreen {
 
     deinit {
         disposables.dispose()
+        relatedDisposable?.dispose()
     }
 
     // MARK: The libraries of the documents
@@ -79,6 +90,7 @@ final class PlumaMusicScreen {
     func libraries() -> LoomLibraries {
         let libraries = LoomLibraries([LoomTelegramLibraries.plumaMusic])
         implementSources(libraries)
+        playerLibrary.implement(libraries)
         implementActions(libraries)
         return libraries
     }
@@ -153,7 +165,24 @@ final class PlumaMusicScreen {
             guard let self, let content = self.content else {
                 return .complete()
             }
-            return combineLatest(content.changes, music.library.ids) |> deliverOnMainQueue |> map { [weak self] _, saved in self?.pageRecord(saved: saved) ?? .null }
+            return combineLatest(content.changes, music.library.ids, self.relatedPromise.get()) |> deliverOnMainQueue |> map { [weak self] _, saved, _ in self?.pageRecord(saved: saved) ?? .null }
+        }
+        source(libraries, "downloads") { _ in
+            return music.offline.state |> map { offline in
+                var values: [String: Value] = [:]
+                for track in offline.tracks {
+                    values["track:\(track.track.id)"] = PlumaMusicScreen.record(track.status)
+                }
+                for collection in offline.collections {
+                    let key: String
+                    switch collection.content.id {
+                    case let .album(id): key = "album:\(id)"
+                    case let .playlist(id): key = "playlist:\(id)"
+                    }
+                    values[key] = offline.status(collection: collection.content.id).map(PlumaMusicScreen.record)
+                }
+                return .record(LoomRecord(values))
+            }
         }
         source(libraries, "pageBar") { [weak self] _ in
             guard let self, let content = self.content else {
@@ -191,13 +220,40 @@ final class PlumaMusicScreen {
         }
     }
 
+    private static func record(_ status: PlumaMusicOfflineStatus) -> Value {
+        let name: String
+        var share: Float = 0
+        var text = ""
+        switch status {
+        case .waiting:
+            name = "waiting"
+            text = PlumaMusicTexts.text("DownloadWaiting")
+        case let .loading(value):
+            name = "loading"
+            share = value
+            text = PlumaMusicTexts.text("Downloading")
+        case .ready:
+            name = "ready"
+            text = PlumaMusicTexts.text("Downloaded")
+        case let .failed(failure):
+            name = "failed"
+            switch failure {
+            case .generic: text = PlumaMusicTexts.text("DownloadFailed")
+            case .unavailable: text = PlumaMusicTexts.text("TrackUnavailable")
+            case .noSpace: text = PlumaMusicTexts.text("DownloadNoSpace")
+            }
+        }
+        return .record(["state": .string(name), "share": .double(Double(share)), "text": .string(text)])
+    }
+
     // MARK: Home
 
     private func home(_ state: PlumaMusicLoad<PlumaMusicHomeLayout>, saved: PlumaMusicLibrary.Ids) -> Value {
         guard let layout = state.value else {
-            return .record(["state": .string(PlumaMusicScreen.name(state)), "picks": .list([]), "shelves": .list([]), "credit": .string("")])
+            return .record(["state": .string(PlumaMusicScreen.name(state)), "picks": .list([]), "shelves": .list([]), "credit": .string(""), "kept": .bool(!music.offline.current.tracks.isEmpty)])
         }
-        // Pluma's green leads; the row of the mixes under it begins with another colour.
+        // Pluma's green leads; the row of the mixes under it begins half the palette away, so that no card has a neighbour of
+        // its colour above it either.
         let picks = layout.picks.enumerated().map { store.record($1, colors: PlumaMusicPalette.colors(place: $0, start: 1), saved: saved) }
         var shelves: [Value] = []
         func shelf(_ id: String, _ title: String, cards: [Value], height: Int = 180) {
@@ -208,7 +264,7 @@ final class PlumaMusicScreen {
         func tracks(_ id: String, _ title: String, key: String, _ list: [PlumaMusicTrack]) {
             if !list.isEmpty {
                 store.setList("home:" + id, list)
-                shelves.append(.record(["id": .string(id), "kind": .string("chart"), "title": .string(title), "key": .string(key), "cards": .list([]), "height": .int(0), "tracks": store.records(Array(list.prefix(12)), saved: saved), "list": .string("home:" + id)]))
+                shelves.append(.record(["id": .string(id), "kind": .string("chart"), "title": .string(title), "key": .string(key), "cards": .list([]), "height": .int(0), "tracks": store.records(Array(list.prefix(16)), saved: saved), "list": .string("home:" + id)]))
             }
         }
         func title(_ key: String) -> String {
@@ -216,7 +272,7 @@ final class PlumaMusicScreen {
         }
         shelf("recent", title("Recent"), cards: layout.recentAlbums.map { store.record($0) })
         tracks("recentTracks", layout.recentAlbums.isEmpty ? title("Recent") : PlumaMusicTexts.text("ListenAgain"), key: "library:history", layout.recentTracks)
-        shelf("mixes", title("MadeForYou"), cards: layout.genreMixes.enumerated().map { store.record($1, colors: PlumaMusicPalette.colors(place: $0)) }, height: 164)
+        shelf("mixes", title("MadeForYou"), cards: layout.genreMixes.enumerated().map { store.record($1, colors: PlumaMusicPalette.colors(place: $0, start: 4)) }, height: 164)
         shelf("stations", title("Stations"), cards: layout.stations.map { store.record(station: $0) })
         shelf("newAlbums", title("NewAlbums"), cards: layout.newAlbums.map { store.record($0) })
         shelf("artists", title("Artists"), cards: layout.artists.map { store.record($0) }, height: 134)
@@ -229,7 +285,8 @@ final class PlumaMusicScreen {
             "state": .string(layout.isEmpty ? "empty" : "ready"),
             "picks": .list(picks),
             "shelves": .list(shelves),
-            "credit": .string(credit)
+            "credit": .string(credit),
+            "kept": .bool(false)
         ])
     }
 
@@ -323,9 +380,31 @@ final class PlumaMusicScreen {
                 return .list([.record(["id": .string("clear"), "title": .string("Pluma.Music.ClearHistory")])])
             }
             return .list([])
+        case .downloads?:
+            return music.offline.current.tracks.isEmpty ? .list([]) : .list([.record(["id": .string("removeDownloads"), "title": .string("Pluma.Music.RemoveAllDownloads")])])
         default:
             return .list([])
         }
+    }
+
+    /// "12 tracks, 48 minutes" without a plural in ten languages: the count beside its word, and the length as a clock.
+    private static func info(_ tracks: [PlumaMusicTrack], count: Int32) -> String {
+        let seconds = tracks.reduce(Int32(0)) { $0 + $1.duration }
+        return [PlumaMusicTexts.text("Tracks") + ": " + String(max(count, Int32(tracks.count))), seconds > 0 ? plumaMusicDurationText(seconds) : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private func loadRelated(artistId: Int64?) {
+        guard related == nil, let artistId else {
+            return
+        }
+        let requests = music.requests
+        let value = PlumaMusicValue(fetch: { requests.artist(id: artistId) })
+        related = value
+        relatedDisposable = (value.value |> deliverOnMainQueue).start(next: { [weak self] state in
+            if state.value != nil {
+                self?.relatedPromise.set(1)
+            }
+        })
     }
 
     private func pageRecord(saved: PlumaMusicLibrary.Ids) -> Value {
@@ -336,7 +415,8 @@ final class PlumaMusicScreen {
             "state": .string("loading"), "kind": .string(PlumaMusicItemStore.split(page.key).kind), "title": .string(page.title), "subtitle": .string(""),
             "about": .string(""), "cover": .string(""), "icon": .string("note"), "round": .bool(false), "colors": .null, "header": .bool(true),
             "playable": .bool(true), "canSave": .bool(false), "saved": .bool(false), "own": .bool(false), "key": .string(page.key), "tracks": .list([]),
-            "cards": .list([]), "cardsTitle": .string(""), "numbered": .bool(false), "hasMore": .bool(false), "empty": .string(""), "error": .string("")
+            "cards": .list([]), "cardsTitle": .string(""), "numbered": .bool(false), "hasMore": .bool(false), "empty": .string(""), "error": .string(""),
+            "caption": .string(""), "info": .string(""), "latest": .null, "canDownload": .bool(false), "canShare": .bool(false), "byArtist": .string("")
         ]
         func state<T>(_ state: PlumaMusicLoad<T>) {
             record["state"] = .string(PlumaMusicScreen.name(state))
@@ -361,6 +441,7 @@ final class PlumaMusicScreen {
             state(value.state)
             record["icon"] = .string("album")
             record["numbered"] = .bool(true)
+            record["caption"] = .string(PlumaMusicTexts.text("Album"))
             var album: PlumaMusicAlbum?
             if case let .album(known) = page {
                 album = known
@@ -369,28 +450,47 @@ final class PlumaMusicScreen {
                 album = full.album
                 store.register(.album(full.album))
                 tracks(full.tracks)
+                record["info"] = .string(PlumaMusicScreen.info(full.tracks, count: full.album.tracksCount))
+                loadRelated(artistId: full.album.artistId)
+                if let artist = related?.state.value {
+                    let others = artist.albums.filter { $0.id != full.album.id }
+                    record["cards"] = .list(others.map { store.record($0) })
+                    record["cardsTitle"] = .string(others.isEmpty ? "" : PlumaMusicTexts.text("MoreByArtist"))
+                }
+                if let artistId = full.album.artistId {
+                    let artist = PlumaMusicPage.artist(id: artistId, name: full.album.performer)
+                    store.register(artist)
+                    record["byArtist"] = .string(artist.key)
+                }
+                record["canDownload"] = .bool(!full.tracks.isEmpty)
             }
             if let album {
                 record["title"] = .string(album.title)
                 record["subtitle"] = .string([album.performer, album.year.map { String($0) } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
                 cover(album.cover)
                 save(.album(album.id))
+                record["canShare"] = .bool(true)
             }
         case let .artist(value):
             state(value.state)
             record["icon"] = .string("artist")
             record["round"] = .bool(true)
+            record["caption"] = .string(PlumaMusicTexts.text("Artist"))
             if let full = value.state.value {
                 record["title"] = .string(full.artist.name)
                 cover(full.artist.photo)
                 tracks(full.topTracks)
                 record["cards"] = .list(full.albums.map { store.record($0) })
                 record["cardsTitle"] = .string(full.albums.isEmpty ? "" : PlumaMusicTexts.text("Albums"))
+                if let latest = full.albums.filter({ $0.year != nil }).max(by: { ($0.year ?? 0) < ($1.year ?? 0) }) {
+                    record["latest"] = store.record(latest)
+                }
                 save(.artist(full.artist.id))
             }
         case let .playlist(value):
             state(value.state)
             record["icon"] = .string("playlist")
+            record["caption"] = .string(PlumaMusicTexts.text("Playlist"))
             record["empty"] = .string(PlumaMusicTexts.text("EmptyPlaylistText"))
             var playlist: PlumaMusicPlaylist?
             if case let .playlist(known) = page {
@@ -400,6 +500,8 @@ final class PlumaMusicScreen {
                 playlist = full.playlist
                 store.register(.playlist(full.playlist))
                 tracks(full.tracks)
+                record["info"] = .string(full.tracks.isEmpty ? "" : PlumaMusicScreen.info(full.tracks, count: full.count))
+                record["canDownload"] = .bool(!full.tracks.isEmpty)
                 if !full.playlist.isCreator, let owner = full.owner {
                     record["subtitle"] = .string(owner._asPeer().compactDisplayTitle)
                 }
@@ -412,6 +514,7 @@ final class PlumaMusicScreen {
                 record["about"] = .string(playlist.about ?? "")
                 record["own"] = .bool(playlist.isCreator)
                 cover(playlist.cover)
+                record["canShare"] = .bool(true)
                 pageTitleChanged?(playlist.title)
             }
         case let .list(list):
@@ -436,6 +539,16 @@ final class PlumaMusicScreen {
                 record["colors"] = PlumaMusicItemStore.colors(colors)
             }
             tracks(list)
+        case let .downloads(offline):
+            let kept = offline.current
+            record["state"] = .string("ready")
+            record["icon"] = .string("download")
+            record["empty"] = .string(PlumaMusicTexts.text("DownloadsEmptyText"))
+            record["subtitle"] = .string(kept.tracks.isEmpty ? "" : String.prettySized(with: kept.size, round: true))
+            record["info"] = .string(kept.tracks.isEmpty ? "" : PlumaMusicTexts.text("DownloadedMusicText"))
+            record["cards"] = .list(kept.collections.map { store.record($0.content) })
+            record["cardsTitle"] = .string(kept.collections.isEmpty ? "" : PlumaMusicTexts.text("Albums") + " · " + PlumaMusicTexts.text("Playlists"))
+            tracks(kept.tracks.map { offline.track(id: $0.track.id) ?? $0.track })
         }
         return .record(LoomRecord(record))
     }
@@ -453,10 +566,22 @@ final class PlumaMusicScreen {
 
     // MARK: The menu of an item
 
-    private func menu(key: String, list: String) -> [Value] {
-        func item(_ id: String, _ key: String, _ icon: String, destructive: Bool = false) -> Value {
-            return .record(["id": .string(id), "title": .string(PlumaMusicTexts.text(key)), "icon": .string(icon), "destructive": .bool(destructive)])
+    private func item(_ id: String, _ key: String, _ icon: String, destructive: Bool = false) -> Value {
+        return .record(["id": .string(id), "title": .string(PlumaMusicTexts.text(key)), "icon": .string(icon), "destructive": .bool(destructive)])
+    }
+
+    private func downloadItem(_ status: PlumaMusicOfflineStatus?, isAvailable: Bool) -> [Value] {
+        switch status {
+        case nil:
+            return isAvailable ? [item("download", "Download", "menu_save_as")] : []
+        case .failed?:
+            return [item("download", "Download", "menu_save_as"), item("removeDownload", "RemoveDownload", "menu_delete")]
+        case .waiting?, .loading?, .ready?:
+            return [item("removeDownload", "RemoveDownload", "menu_delete")]
         }
+    }
+
+    private func menu(key: String, list: String) -> [Value] {
         let separator: Value = .record(["separator": .bool(true)])
         var items: [Value] = []
         if let track = store.track(key) {
@@ -466,6 +591,8 @@ final class PlumaMusicScreen {
             let isSaved = music.library.isSaved(.track(track.id))
             items.append(isSaved ? item("unsave", "RemoveFromLibrary", "menu_remove_from_favorites") : item("save", "AddToLibrary", "menu_add_to_favorites"))
             items.append(item("add", "AddToPlaylist", "menu_music_add"))
+            items.append(contentsOf: downloadItem(music.offline.current.status(trackId: track.id), isAvailable: !track.isUnavailable))
+            items.append(item("share", "SendToChat", "menu_forward"))
             if track.albumId != nil || track.artistId != nil {
                 items.append(separator)
             }
@@ -496,6 +623,16 @@ final class PlumaMusicScreen {
             items += [item("play", "Listen", "menu_play"), item("shuffle", "Shuffle", "menu_reload")]
         default:
             return []
+        }
+        switch page {
+        case let .album(album):
+            items.append(contentsOf: downloadItem(music.offline.current.status(collection: .album(album.id)), isAvailable: true))
+            items.append(item("share", "SendToChat", "menu_forward"))
+        case let .playlist(playlist):
+            items.append(contentsOf: downloadItem(music.offline.current.status(collection: .playlist(playlist.id)), isAvailable: true))
+            items.append(item("share", "SendToChat", "menu_forward"))
+        default:
+            break
         }
         if case let .playlist(playlist) = page {
             items.append(item("radio", "StartRadio", "menu_voice"))
@@ -554,15 +691,23 @@ final class PlumaMusicScreen {
                 AppActions.perform(.plumaMusicOpenProfile, context)
             }
         }
+        action("back") { screen, _, _ in screen.back?() }
+        action("openPlayer") { screen, args, _ in
+            if let context = screen.context {
+                PlumaMusicPlayerWindow.open(context: context, pane: args.first?.text ?? "")
+            }
+        }
+        action("share") { screen, args, _ in screen.share(args.first?.text ?? "") }
+        action("download") { screen, args, _ in screen.toggleDownload(args.first?.text ?? "") }
+        action("removeDownloads") { screen, _, _ in screen.music.offline.removeAll() }
         action("newPlaylist") { screen, _, _ in
             guard let context = screen.context else {
                 return
             }
             PlumaMusicScreens.editPlaylist(context: context, playlist: nil, tracks: [], saved: { [weak music = screen.music] playlist in
-                guard let music, let context = music.account else {
-                    return
+                if let context = music?.account {
+                    PlumaMusicScreens.open(.playlist(playlist), context: context)
                 }
-                music.push(PlumaMusicScreens.page(context: context, page: .playlist(playlist)))
             })
         }
         action("newPlaylistWithTracks") { screen, args, call in
@@ -695,6 +840,98 @@ final class PlumaMusicScreen {
         }
     }
 
+    // MARK: Sending and keeping
+
+    /// Sends an item by the app's window "Share".
+    private func share(_ key: String) {
+        guard let context else {
+            return
+        }
+        let media: PlumaMusicMedia
+        if let track = store.track(key) {
+            media = TelegramMediaPlumaTrack(track: track, startTimestamp: nil)
+        } else {
+            switch store.page(key) {
+            case let .album(album)?:
+                media = TelegramMediaPlumaAlbum(album: album)
+            case let .playlist(playlist)?:
+                media = TelegramMediaPlumaPlaylist(playlist: playlist)
+            default:
+                return
+            }
+        }
+        AppActions.perform(.plumaMusicShare, context, media)
+    }
+
+    /// What of an item is kept on this Mac.
+    private func downloadStatus(_ key: String) -> PlumaMusicOfflineStatus? {
+        let kept = music.offline.current
+        if let track = store.track(key) {
+            return kept.status(trackId: track.id)
+        }
+        switch store.page(key) {
+        case let .album(album)?:
+            return kept.status(collection: .album(album.id))
+        case let .albumOfTrack(id, _)?:
+            return kept.status(collection: .album(id))
+        case let .playlist(playlist)?:
+            return kept.status(collection: .playlist(playlist.id))
+        default:
+            return nil
+        }
+    }
+
+    private func toggleDownload(_ key: String) {
+        switch downloadStatus(key) {
+        case nil, .failed?:
+            download(key)
+        case .waiting?, .loading?, .ready?:
+            removeDownload(key)
+        }
+    }
+
+    private func download(_ key: String) {
+        let music = self.music
+        if let track = store.track(key) {
+            music.offline.download([track])
+            return
+        }
+        let content: Signal<(PlumaMusicOfflineContent, [PlumaMusicTrack]), PlumaMusicError>
+        switch store.page(key) {
+        case let .album(album)?:
+            content = music.requests.album(id: album.id) |> map { (.album($0.album), $0.tracks) }
+        case let .albumOfTrack(id, _)?:
+            content = music.requests.album(id: id) |> map { (.album($0.album), $0.tracks) }
+        case let .playlist(playlist)?:
+            content = plumaMusicWholePlaylist(requests: music.requests, id: playlist.id, accessHash: playlist.accessHash) |> map { (.playlist($0.playlist), $0.tracks) }
+        default:
+            return
+        }
+        // The wish outlives the screen.
+        _ = (content |> deliverOnMainQueue).start(next: { [weak music] content, tracks in
+            music?.offline.download(content, tracks: tracks)
+        }, error: { [weak music] error in
+            music?.notice(PlumaMusicTexts.error(error))
+        })
+    }
+
+    private func removeDownload(_ key: String) {
+        if let track = store.track(key) {
+            music.offline.remove(trackIds: [track.id])
+            return
+        }
+        switch store.page(key) {
+        case let .album(album)?:
+            music.offline.remove(collection: .album(album.id))
+        case let .albumOfTrack(id, _)?:
+            music.offline.remove(collection: .album(id))
+        case let .playlist(playlist)?:
+            music.offline.remove(collection: .playlist(playlist.id))
+        default:
+            break
+        }
+    }
+
     private func pick(_ action: String, key: String, list: String) {
         guard let context else {
             return
@@ -713,6 +950,12 @@ final class PlumaMusicScreen {
             if let item = store.libraryItem(key) {
                 setSaved(item, action == "save")
             }
+        case "share":
+            share(key)
+        case "download":
+            download(key)
+        case "removeDownload":
+            removeDownload(key)
         case "add":
             if let track {
                 PlumaMusicScreens.addToPlaylist(context: context, tracks: [track])
