@@ -35,6 +35,10 @@ component MusicIcon(name, side = 18, color = "text") {
         if name == "failed" { Svg("""<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 0 0 0-19zM12 7a1 1 0 0 1 1 1v4.500a1 1 0 0 1-2 0V8a1 1 0 0 1 1-1zm0 7.800a1.200 1.200 0 1 1 0 2.400 1.200 1.200 0 0 1 0-2.400z" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
         if name == "volumeLow" { Svg("""<svg viewBox="0 0 24 24"><path d="M4 9.500h2.700l4.300-3.700c.6-.5 1.500-.1 1.500.7v11c0 .8-.9 1.200-1.500.7l-4.300-3.700H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
         if name == "volumeHigh" { Svg("""<svg viewBox="0 0 24 24"><path d="M4 9.500h2.700l4.300-3.700c.6-.5 1.500-.1 1.500.7v11c0 .8-.9 1.200-1.500.7l-4.300-3.700H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z" fill="currentColor"/><path d="M15.500 9.200a4 4 0 0 1 0 5.600M18 6.800a7.500 7.500 0 0 1 0 10.400" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "clock" { Svg("""<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 0 0 0-19zm1 5a1 1 0 0 0-2 0v4.800a1 1 0 0 0 .4.800l3 2.200a1 1 0 0 0 1.200-1.600L13 11.800z" fill="currentColor"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "arrowDown" { Svg("""<svg viewBox="0 0 24 24"><path d="M12 3.800v15.400M5.200 12.800l6.800 6.800 6.800-6.800" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "transfer" { Svg("""<svg viewBox="0 0 24 24"><path d="M8 9.500H6.500A2.500 2.500 0 0 0 4 12v6.500A2.500 2.500 0 0 0 6.500 21h11a2.500 2.500 0 0 0 2.500-2.500V12a2.500 2.500 0 0 0-2.500-2.500H16M12 3v11.500M8.300 11l3.700 3.700 3.700-3.700" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
+        if name == "file" { Svg("""<svg viewBox="0 0 24 24"><path d="M6.500 3h7.300L19 8.200V18.500a2.500 2.500 0 0 1-2.500 2.500h-10A2.500 2.500 0 0 1 4 18.500v-13A2.500 2.500 0 0 1 6.500 3zM8 12.500h7M8 16.500h5" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
         if name == "close" { Svg("""<svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color(color).frame(width: side, height: side) }
     }.frame(width: side, height: side).accessibility("", role: "none")
 }
@@ -52,7 +56,7 @@ component MusicPaint(colors, width, height, radius = 0) {
 
 // `turned`: the cover is drawn at an angle. A picture has no smooth edges of its own, so it goes under the clip of its
 // box, whose edges are smooth.
-component MusicCover(source, side, radius = 6, round = false, icon = "note", colors = nil, turned = false) {
+component MusicCover(source, side, radius = 6, round = false, icon = "note", colors = nil, turned = false, glyph = "") {
     let corner = round ? side / 2 : radius
     let bleed = turned ? 2 : 0
     ZStack {
@@ -62,6 +66,7 @@ component MusicCover(source, side, radius = 6, round = false, icon = "note", col
             Rect().background(.surface).cornerRadius(corner).frame(width: side, height: side)
             if source == "" { MusicIcon(name: icon, side: floor(side * 0.45), color: "grayIcon") }
         }
+        if glyph != "" { MusicIcon(name: glyph, side: floor(side * 0.4), color: "#ffffff") }
         if source != "" { Image(source).contentMode("fill").frame(width: side + bleed, height: side + bleed).cornerRadius(turned ? 0 : corner) }
         Rect().border(.text, 1, opacity: 0.08).cornerRadius(corner).frame(width: side, height: side)
     }.frame(width: side, height: side).cornerRadius(corner).clip().accessibility("", role: "none")
@@ -107,11 +112,19 @@ component MusicExplicit() {
     ZStack { Text("E").font(size: 9, weight: .bold).color(.background) }.frame(width: 13, height: 13).background(.grayIcon).cornerRadius(3)
 }
 
+// The playlists the section keeps itself: what is liked, was played and is on this Mac.
+component MusicOwnCard(card, side) {
+    VStack(spacing: 7, alignment: .leading) {
+        MusicCover(source: "", side: side, radius: 12, colors: card.colors, glyph: card.glyph)
+        Text(card.title).font(size: 13, weight: .medium).color(.text).lineLimit(2)
+    }.frame(width: side).pressOpacity(0.75).id("open-" + card.key).accessibility(card.title, role: "button").onTap { plumaMusic.open(card.key) }
+}
+
 component MusicTrackRow(row, list, playback, number = 0, inset = 14, separator = true, downloads = nil, width = 0, album = true) {
     let current = playback.track == row.id
-    let scope = list == "search" ? "found-" : ""
+    let scope = list == "search" ? "found-" : (list == "hints" ? "hint-" : "")
     let status = downloads ? downloads[row.key] : nil
-    let note = row.unavailable && !(status && status.state == "ready") ? l10n("Pluma.Music.TrackUnavailable") : (current && playback.phase == "waiting" ? l10n("Pluma.Music.Preparing") : (status && status.state == "failed" ? status.text : ""))
+    let note = row.unavailable && !(status && status.state == "ready") ? l10n("Pluma.Music.TrackUnavailable") : (status && status.state == "failed" ? status.text : "")
     let columns = width >= 700
     VStack(spacing: 0) {
         HStack(spacing: 10) {
@@ -160,8 +173,8 @@ component ImageHeart(saved, key, color = "grayIcon", active = "accent", side = 1
 component MusicCard(card, side = 132, busy = false) {
     VStack(spacing: 0, alignment: card.round ? .center : .leading) {
         ZStack {
-            MusicCover(source: card.cover, side: side, radius: 10, round: card.round, icon: card.icon, colors: card.colors)
-            if card.colors != nil {
+            MusicCover(source: card.cover, side: side, radius: 10, round: card.round, icon: card.icon, colors: card.colors, glyph: card.glyph ?? "")
+            if card.colors != nil && (card.glyph ?? "") == "" {
                 VStack(spacing: 0, alignment: .leading) {
                     Spacer()
                     Text(card.title).font(size: 16, weight: .bold).color("#ffffff").lineLimit(2).padding(12)
@@ -171,7 +184,7 @@ component MusicCard(card, side = 132, busy = false) {
                 ZStack { Spinner().color("#ffffff").frame(width: 22, height: 22) }.frame(width: side, height: side).background("#000000@0.4").cornerRadius(card.round ? side / 2 : 10)
             }
         }.frame(width: side, height: side)
-        if card.colors == nil {
+        if card.colors == nil || (card.glyph ?? "") != "" {
             Text(card.title).font(size: 13, weight: .medium).color(.text).lineLimit(1).textAlign(card.round ? .center : .leading).margin(top: 7)
         }
         if card.subtitle != "" {
@@ -267,7 +280,7 @@ component MusicRoundButton(icon, id, label, side = 34, glyph = 18, color = "text
 component CardRow(card, inset = 14) {
     VStack(spacing: 0) {
         HStack(spacing: 10) {
-            MusicCover(source: card.cover, side: 40, round: card.round, icon: card.icon, colors: card.colors)
+            MusicCover(source: card.cover, side: 40, round: card.round, icon: card.icon, colors: card.colors, glyph: card.glyph ?? "")
             VStack(spacing: 2, alignment: .leading) {
                 Text(card.title).font(size: 13, weight: .medium).color(.text).lineLimit(1)
                 Text(card.detail).font(size: 12).color(.secondary).lineLimit(1)
@@ -277,4 +290,19 @@ component CardRow(card, inset = 14) {
         Divider().padding(leading: inset + 50)
     }.hoverColor("text@0.04").pressColor("text@0.08").id("row-" + card.key).accessibility(card.title, role: "button", value: card.detail)
         .onTap { plumaMusic.open(card.key) }.onMenu { emit("itemMenu", card.key, "") }
+}
+
+// A line that has no room for its words moves: it waits, goes by once and begins again. `full`: how wide the words are.
+component MovingLine(text, full, room, side, weight = "regular", opacity = 1) {
+    if full <= room {
+        Text(text).font(size: side, weight: weight).color(.text, opacity: opacity).lineLimit(1)
+    } else {
+        let way = full + 44
+        ZStack(alignment: .leading) {
+            HStack(spacing: 44) {
+                Text(text).font(size: side, weight: weight).color(.text, opacity: opacity).lineLimit(1).frame(width: full)
+                Text(text).font(size: side, weight: weight).color(.text, opacity: opacity).lineLimit(1).frame(width: full)
+            }.frame(width: way + full).keyframes(x: [0, 0, 0 - way], times: [0, 3 / (3 + way / 32), 1], duration: 3 + way / 32, repeat: true, curve: "linear", restart: text)
+        }.frame(width: room, height: ceil(side * 1.25), alignment: .leading).clip()
+    }
 }

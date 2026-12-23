@@ -96,3 +96,28 @@ final class PlumaMusicPlaybackReportsTests: XCTestCase {
         XCTAssertEqual(reports.update(Playback(trackId: 1, position: 6.0, isPlaying: false), now: 6.0), [Report(trackId: 1, position: 6, state: .paused)])
     }
 }
+
+final class PlumaMusicPositionTests: XCTestCase {
+    func testTakingOverKeepsTheSecond() {
+        XCTAssertEqual(PlumaMusicPosition.takeOver(42, duration: 180), 42)
+        XCTAssertEqual(PlumaMusicPosition.takeOver(42, duration: 0), 42)
+        XCTAssertEqual(PlumaMusicPosition.takeOver(-1, duration: 180), 0)
+        // A clip shorter than the song has no such second, and the last ones are the end.
+        XCTAssertEqual(PlumaMusicPosition.takeOver(179, duration: 180), 0)
+        XCTAssertEqual(PlumaMusicPosition.takeOver(200, duration: 180), 0)
+    }
+
+    func testAJumpStaysWithinTheTrack() {
+        XCTAssertEqual(PlumaMusicPosition.jump(from: 60, by: 5, duration: 180), 65)
+        XCTAssertEqual(PlumaMusicPosition.jump(from: 3, by: -5, duration: 180), 0)
+        XCTAssertEqual(PlumaMusicPosition.jump(from: 178, by: 5, duration: 180), 179)
+        XCTAssertEqual(PlumaMusicPosition.jump(from: 178, by: 5, duration: 0), 183)
+    }
+
+    func testTheShapeOfAClip() {
+        XCTAssertEqual(PlumaMusicPosition.aspect(width: 0, height: 0), 16.0 / 9.0)
+        XCTAssertEqual(PlumaMusicPosition.aspect(width: 1000, height: 1000), 1)
+        XCTAssertEqual(PlumaMusicPosition.aspect(width: 100, height: 1000), 0.5)
+        XCTAssertEqual(PlumaMusicPosition.aspect(width: 1000, height: 100), 2.4)
+    }
+}

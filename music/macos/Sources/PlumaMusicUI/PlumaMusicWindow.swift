@@ -1,4 +1,5 @@
 import Cocoa
+import AudioPlayerCore
 import InputDataUI
 import LoomCore
 import LoomNative
@@ -105,9 +106,9 @@ class PlumaMusicOverlay: View {
 
     override func scrollWheel(with event: NSEvent) {}
 
-    static func screen(_ id: String, screen: PlumaMusicScreen, context: any AccountContextProtocol, state: [String: Value]) -> LoomScreenController? {
+    static func screen(_ id: String, screen: PlumaMusicScreen, context: any AccountContextProtocol, state: [String: Value], media: LoomNativeControlFactory? = nil) -> LoomScreenController? {
         guard let environment = (context as? LoomUIContextProviding)?.loomUI,
-              let controller = LoomScreens.make(.bundled(id: id, bundle: .module), environment: environment, account: context, state: state, libraries: screen.libraries(), images: screen.images) as? LoomScreenController else {
+              let controller = LoomScreens.make(.bundled(id: id, bundle: .module), environment: environment, account: context, state: state, libraries: screen.libraries(), media: media, images: screen.images) as? LoomScreenController else {
             return nil
         }
         controller.isEmbeddedPage = true
@@ -225,6 +226,7 @@ final class PlumaMusicWindow: PlumaMusicOverlay {
             }
             section = PlumaMusicWindow.homeSection
         }
+        PlumaMusicContext.get(context).player.askPlace()
         let barScreen = PlumaMusicScreen(context: context)
         if let bar = PlumaMusicOverlay.screen("pluma.music.bar", screen: barScreen, context: context, state: [:]) {
             self.bar = bar
@@ -236,7 +238,7 @@ final class PlumaMusicWindow: PlumaMusicOverlay {
             guard let self, let context else {
                 return
             }
-            let isShown = PlumaMusicContext.get(context).player.controller.map { $0.state.status != .stopped } ?? false
+            let isShown = PlumaMusicContext.get(context).player.isShown
             if self.isBarShown != isShown {
                 self.isBarShown = isShown
                 self.layoutParts(animated: self.window != nil)
@@ -352,9 +354,6 @@ final class PlumaMusicWindow: PlumaMusicOverlay {
         screen.back = { [weak self] in self?.goBack() }
         var state = self.state
         state["back"] = .bool(!isSection)
-        if isSection, page == .libraryTracks {
-            state["name"] = .string(PlumaMusicTexts.text("FavoriteTracks"))
-        }
         if let controller = PlumaMusicOverlay.screen(PlumaMusicScreens.pageId, screen: screen, context: context, state: state) {
             show(Entry(page: page, screen: screen, controller: controller), animated: !stack.isEmpty)
         }
@@ -453,6 +452,12 @@ final class PlumaMusicWindow: PlumaMusicOverlay {
         }
     }
 
+    /// Return in the field of the column.
+    func submit(_ text: String) {
+        search(text, isFocused: true)
+        _ = stack.first?.controller.handle("find", [.string(text), .bool(true)])
+    }
+
     private func clearSearch() {
         _ = stack.first?.controller.handle("cancelSearch")
     }
@@ -488,6 +493,8 @@ final class PlumaMusicPlayerWindow: PlumaMusicOverlay {
             return
         }
         guard let controller = music.player.controller, controller.state.status != .stopped else {
+            // What the account stopped at goes on first.
+            music.player.resume()
             return
         }
         guard let (host, columns) = columns(in: context.window) else {
@@ -525,7 +532,9 @@ final class PlumaMusicPlayerWindow: PlumaMusicOverlay {
         backgroundColor = theme.colors.background
         let screen = PlumaMusicScreen(context: context)
         screen.back = { [weak self] in self?.close() }
-        guard let controller = PlumaMusicOverlay.screen("pluma.music.player", screen: screen, context: context, state: ["buttons": .double(Double(buttonsInset)), "pane": .string(pane)]) else {
+        guard let controller = PlumaMusicOverlay.screen("pluma.music.player", screen: screen, context: context, state: ["buttons": .double(Double(buttonsInset)), "pane": .string(pane)], media: { [weak music] element, _ in
+            PlumaMusicClipView.make(element, clip: music?.player.controller?.plumaCurrentClip)
+        }) else {
             return
         }
         self.screen = controller

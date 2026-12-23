@@ -36,6 +36,7 @@ on cancelSearch() {
     ui.unfocus()
     plumaMusic.typeQuery("", false)
 }
+on submitQuery() { if trim(query) != "" { plumaMusic.submitQuery(trim(query)) } }
 on toTop() { scroll.to("sections", "top") }
 on choose(key) {
     query = ""
@@ -72,10 +73,7 @@ component PlaylistRow(title, subtitle, key, cover = "", favorite = false) {
     let chosen = section == key
     HStack(spacing: 10) {
         if favorite {
-            ZStack {
-                Rect().gradient(colors: ["#6f9bff", "#8f6bff"], start: [0, 0], end: [1, 1]).cornerRadius(8).frame(width: 36, height: 36)
-                MusicIcon(name: "heartFill", side: 17, color: "#ffffff")
-            }.frame(width: 36, height: 36)
+            MusicCover(source: "", side: 36, radius: 8, colors: ["#ff3d9a", "#ff6fb5", "#ffb3d9"], glyph: "heartFill")
         } else {
             MusicCover(source: cover, side: 36, radius: 8, icon: "playlist")
         }
@@ -108,7 +106,7 @@ VStack(spacing: 0) {
                 Spacer()
                 MusicRoundButton(icon: "plus", id: "newPlaylist", label: l10n("Pluma.Music.NewPlaylist"), side: 26, glyph: 15).onTap { plumaMusic.newPlaylist() }
             }.padding(leading: 12, trailing: 8, top: 18, bottom: 6).fillWidth()
-            PlaylistRow(title: l10n("Pluma.Music.FavoriteTracks"), subtitle: l10n("Pluma.Music.FavoriteTracksAbout"), key: "library:tracks", favorite: true)
+            PlaylistRow(title: l10n("Pluma.Music.Liked"), subtitle: l10n("Pluma.Music.FavoriteTracksAbout"), key: "library:tracks", favorite: true)
             List(spacing: 2) {
                 for item in playlists.items key item.key { PlaylistRow(title: item.title, subtitle: item.subtitle, key: item.key, cover: item.cover) }
             }

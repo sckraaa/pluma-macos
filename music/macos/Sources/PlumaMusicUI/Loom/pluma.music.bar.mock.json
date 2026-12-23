@@ -20,7 +20,12 @@
     "clip": true,
     "preparingClip": false,
     "volume": 0.7,
-    "editable": true
+    "editable": true,
+    "picture": "",
+    "aspect": 1,
+    "titleWidth": 150,
+    "subtitleWidth": 80,
+    "resting": false
    }
   },
   "plumaMusic.clock": {
@@ -147,7 +152,42 @@
       "clip": true,
       "preparingClip": false,
       "volume": 0.7,
-      "editable": true
+      "editable": true,
+      "picture": "",
+      "aspect": 1,
+      "titleWidth": 150,
+      "subtitleWidth": 80,
+      "resting": false
+     }
+    }
+   }
+  },
+  "resting": {
+   "libraries": {
+    "plumaMusic.player": {
+     "value": {
+      "on": true,
+      "key": "track:1",
+      "id": "1",
+      "title": "Северный ветер",
+      "subtitle": "Ледокол",
+      "cover": "",
+      "small": "",
+      "saved": true,
+      "phase": "paused",
+      "shuffle": false,
+      "repeat": "none",
+      "alike": true,
+      "steps": true,
+      "clip": true,
+      "preparingClip": false,
+      "volume": 0.7,
+      "editable": true,
+      "picture": "",
+      "aspect": 1,
+      "titleWidth": 150,
+      "subtitleWidth": 80,
+      "resting": true
      }
     }
    }

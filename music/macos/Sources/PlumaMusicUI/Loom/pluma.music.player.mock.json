@@ -20,7 +20,12 @@
     "clip": true,
     "preparingClip": false,
     "volume": 0.7,
-    "editable": true
+    "editable": true,
+    "picture": "",
+    "aspect": 1,
+    "titleWidth": 150,
+    "subtitleWidth": 80,
+    "resting": false
    }
   },
   "plumaMusic.clock": {
@@ -185,7 +190,12 @@
       "clip": true,
       "preparingClip": true,
       "volume": 0.7,
-      "editable": true
+      "editable": true,
+      "picture": "",
+      "aspect": 1,
+      "titleWidth": 150,
+      "subtitleWidth": 80,
+      "resting": false
      }
     }
    }
@@ -213,7 +223,12 @@
       "clip": false,
       "preparingClip": false,
       "volume": 0.7,
-      "editable": false
+      "editable": false,
+      "picture": "",
+      "aspect": 1,
+      "titleWidth": 150,
+      "subtitleWidth": 80,
+      "resting": false
      }
     },
     "plumaMusic.queue": {
@@ -244,7 +259,12 @@
       "clip": true,
       "preparingClip": false,
       "volume": 0.7,
-      "editable": true
+      "editable": true,
+      "picture": "",
+      "aspect": 1,
+      "titleWidth": 150,
+      "subtitleWidth": 80,
+      "resting": false
      }
     },
     "plumaMusic.clock": {
@@ -253,6 +273,96 @@
       "run": null,
       "time": "0:00",
       "left": ""
+     }
+    }
+   }
+  },
+  "clipPlays": {
+   "libraries": {
+    "plumaMusic.player": {
+     "value": {
+      "on": true,
+      "key": "track:1",
+      "id": "1",
+      "title": "Северный ветер",
+      "subtitle": "Ледокол",
+      "cover": "",
+      "small": "",
+      "saved": true,
+      "phase": "playing",
+      "shuffle": false,
+      "repeat": "none",
+      "alike": true,
+      "steps": true,
+      "clip": true,
+      "preparingClip": false,
+      "volume": 0.7,
+      "editable": true,
+      "picture": "plumaClip:1",
+      "aspect": 1.7778,
+      "titleWidth": 150,
+      "subtitleWidth": 80,
+      "resting": false
+     }
+    }
+   }
+  },
+  "resting": {
+   "libraries": {
+    "plumaMusic.player": {
+     "value": {
+      "on": true,
+      "key": "track:1",
+      "id": "1",
+      "title": "Северный ветер",
+      "subtitle": "Ледокол",
+      "cover": "",
+      "small": "",
+      "saved": true,
+      "phase": "paused",
+      "shuffle": false,
+      "repeat": "none",
+      "alike": true,
+      "steps": true,
+      "clip": false,
+      "preparingClip": false,
+      "volume": 0.7,
+      "editable": false,
+      "picture": "",
+      "aspect": 1,
+      "titleWidth": 150,
+      "subtitleWidth": 80,
+      "resting": true
+     }
+    }
+   }
+  },
+  "longTitle": {
+   "libraries": {
+    "plumaMusic.player": {
+     "value": {
+      "on": true,
+      "key": "track:1",
+      "id": "1",
+      "title": "Северный ветер, который дует с моря и не стихает до самого утра (Live at the Old Harbor, 2024)",
+      "subtitle": "Ледокол",
+      "cover": "",
+      "small": "",
+      "saved": true,
+      "phase": "playing",
+      "shuffle": false,
+      "repeat": "none",
+      "alike": true,
+      "steps": true,
+      "clip": true,
+      "preparingClip": false,
+      "volume": 0.7,
+      "editable": true,
+      "picture": "",
+      "aspect": 1,
+      "titleWidth": 960,
+      "subtitleWidth": 80,
+      "resting": false
      }
     }
    }

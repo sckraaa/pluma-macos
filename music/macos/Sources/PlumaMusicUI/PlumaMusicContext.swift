@@ -1,3 +1,4 @@
+import AlertsUI
 import AudioPlayerCore
 import Foundation
 import InputDataUI
@@ -26,6 +27,9 @@ final class PlumaMusicContext {
     private(set) var isEnabled: Bool
     private var enabledDisposable: Disposable?
     private var limitDisposable: Disposable?
+    private let likedDisposable = MetaDisposable()
+    /// The lists on their way from other services.
+    private(set) lazy var transfers = PlumaMusicTransfers(music: self)
     /// nil until the store has said: what was refused before the start is no news.
     private var isLimitReached: Bool?
     /// The covers the lists named, by the ids of their photos: a document's image has a name alone.
@@ -71,6 +75,7 @@ final class PlumaMusicContext {
     deinit {
         enabledDisposable?.dispose()
         limitDisposable?.dispose()
+        likedDisposable.dispose()
     }
 
     // MARK: Covers
@@ -108,6 +113,83 @@ final class PlumaMusicContext {
         }
     }
 
+    /// A notice with a way to what it is about.
+    func notice(_ text: String, page: PlumaMusicPage) {
+        if let window = account?.window {
+            showModalText(for: window, text: text, button: PlumaMusicTexts.text("Go"), callback: { [weak self] _ in
+                if let context = self?.account {
+                    PlumaMusicScreens.open(page, context: context)
+                }
+            })
+        }
+    }
+
+    // MARK: Downloads of whole lists
+
+    /// How many tracks a list may bring without a question.
+    private static let quietDownload = 50
+
+    /// Of a kept list what was liked since it was downloaded comes too. `page` is its beginning, where the new ones are.
+    func updateLikedDownload(page: [PlumaMusicTrack]) {
+        guard let kept = offline.current.collection(id: .liked) else {
+            return
+        }
+        let ids = Set(kept.trackIds)
+        guard page.contains(where: { !$0.isUnavailable && !ids.contains($0.id) }) else {
+            return
+        }
+        let offline = self.offline
+        likedDisposable.set(plumaMusicWholeLiked(requests: requests).start(next: { tracks in
+            offline.update(.liked, tracks: tracks)
+        }))
+    }
+
+    /// Thousands of tracks are gigabytes and hours: how many there are is said before.
+    func download(_ content: PlumaMusicOfflineContent, tracks: [PlumaMusicTrack]) {
+        let kept = offline.current
+        let missing = tracks.filter { track in
+            if case .ready? = kept.status(trackId: track.id) {
+                return false
+            }
+            return !track.isUnavailable
+        }
+        let offline = self.offline
+        guard missing.count > PlumaMusicContext.quietDownload, let window = account?.window else {
+            offline.download(content, tracks: tracks)
+            return
+        }
+        // The average of the server's files is 219 kbit/s.
+        let size = missing.reduce(0, { $0 + Int64($1.duration) }) * 219_000 / 8
+        let text = PlumaMusicTexts.text("Tracks") + ": \(missing.count) · ≈ " + String.prettySized(with: size, round: true) + "\n\n" + PlumaMusicTexts.text("DownloadAllText")
+        verifyAlert_button(for: window, header: PlumaMusicTexts.text("DownloadAll"), information: text, ok: PlumaMusicTexts.text("Download"), successHandler: { _ in
+            offline.download(content, tracks: tracks)
+        })
+    }
+
+    /// The liked tracks as a whole: downloads them, stops that keeping what has come, or deletes them from this Mac.
+    func toggleLikedDownload() {
+        let offline = self.offline
+        switch offline.current.status(collection: .liked) {
+        case .waiting?, .loading?:
+            offline.stop(collection: .liked)
+        case let .ready(size)?:
+            guard let window = account?.window else {
+                return
+            }
+            let count = offline.current.collection(id: .liked)?.trackIds.count ?? 0
+            let text = PlumaMusicTexts.text("Tracks") + ": \(count) · " + String.prettySized(with: size, round: true)
+            verifyAlert_button(for: window, header: PlumaMusicTexts.text("RemoveDownload"), information: text, ok: localizedString("Modal.Delete"), successHandler: { _ in
+                offline.remove(collection: .liked)
+            })
+        case nil, .failed?:
+            likedDisposable.set((plumaMusicWholeLiked(requests: requests) |> deliverOnMainQueue).start(next: { [weak self] tracks in
+                self?.download(.liked, tracks: tracks)
+            }, error: { [weak self] error in
+                self?.notice(PlumaMusicTexts.error(error))
+            }))
+        }
+    }
+
 }
 
 /// Where a cover is drawn: a list of a hundred rows needs no photo for a page's header.
@@ -141,7 +223,7 @@ enum PlumaMusicTexts {
             return text("PreparingLong")
         case .unavailable:
             return text("Unavailable")
-        case .limitExceeded, .titleInvalid, .aboutTooLong:
+        case .limitExceeded, .titleInvalid, .aboutTooLong, .transferLinkInvalid, .transferFileInvalid, .transfersTooMany:
             return text("LoadFailed")
         }
     }

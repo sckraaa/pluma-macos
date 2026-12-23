@@ -50,8 +50,24 @@ PLAYER_EDITS = (
      "        defer { plumaNextPosition = nil }\n"
      "        return plumaNextPosition\n"
      "    }\n"
+     "    // pluma: the clip that plays instead of the sound of an item (PlumaMusicClip).\n"
+     "    var plumaClip: PlumaMusicClip?\n"
+     "    private func plumaClip(of item: APSongItem) -> PlumaMusicClip? {\n"
+     "        if let clip = plumaClip, clip.messageId != item.entry.index.id {\n"
+     "            plumaClip = nil\n"
+     "        }\n"
+     "        return plumaClip\n"
+     "    }\n"
      "\n"
      "    func play(with item:APSongItem) { // pluma\n", 1),
+    (PLAYER,
+     "    public private(set) var status: MediaPlayerStatus = ",
+     "    public internal(set) var status: MediaPlayerStatus = ", 1), # the clip of a track has a length of its own
+    (PLAYER,
+     "        let player = MediaPlayer(postbox: account.postbox, userLocation: item.userLocation, userContentType: .audio, reference: item.reference, streamable: streamable, video: false, preferSoftwareDecoding: false, enableSound: true, baseRate: baseRate, volume: self.volume, fetchAutomatically: false, extractsAudioFeatures: self is APProfileSavedController)\n",
+     "        let clip = self.plumaClip(of: item) // pluma\n"
+     "        let player = MediaPlayer(postbox: account.postbox, userLocation: item.userLocation, userContentType: clip == nil ? .audio : .video, reference: clip?.reference ?? item.reference, streamable: streamable, video: clip != nil, preferSoftwareDecoding: false, enableSound: true, baseRate: baseRate, volume: self.volume, fetchAutomatically: clip != nil, extractsAudioFeatures: self is APProfileSavedController) // pluma\n"
+     "        clip?.attach(player)\n", 1),
     (PLAYER,
      "        guard self.playbackGeneration == generation, self.mediaPlayer === player else { return }\n"
      "        player.play()\n",

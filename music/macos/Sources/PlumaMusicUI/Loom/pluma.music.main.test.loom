@@ -40,13 +40,27 @@ test "an empty library explains itself" {
     expect(element("noticeText").visible)
 }
 
-test "a typed query is searched for after a pause" {
+test "a typed query is searched for when it is asked for" {
     type("search", "led")
+    advance(1000)
     expect(state("term") == "")
-    advance(200)
-    expect(state("term") == "")
-    advance(200)
+    handle("submitQuery")
     expect(state("term") == "led")
+}
+
+test "what is typed offers a card and tracks of its own" {
+    scenario("typing")
+    expect(element("row-artist:1").visible)
+    tap("row-hint-track:1")
+    expectCall("plumaMusic.play", args: ["track:1", "hints"])
+}
+
+test "the library has the person's own lists and the transfer" {
+    scenario("wideLibrary")
+    tap("open-library:downloads")
+    expectCall("plumaMusic.open", args: ["library:downloads"])
+    tap("open-library:transfer")
+    expectCall("plumaMusic.open", args: ["library:transfer"])
 }
 
 test "a suggestion is searched for at once and remembered" {
@@ -95,7 +109,8 @@ test "the wide section takes its query from the column" {
     scenario("wide")
     expect(!element("search").exists && element("hero-mix:mix_deeper").visible)
     handle("setSearch", args: ["ледокол", true])
-    advance(400)
+    expect(state("term") == "")
+    handle("find", args: ["ледокол", true])
     expect(state("term") == "ледокол" && element("tab.searchTabs.0").exists)
     handle("setSearch", args: ["", false])
     expect(state("term") == "" && element("hero-mix:mix_deeper").visible)
@@ -117,4 +132,14 @@ test "without a network the kept music is offered" {
     scenario("offline")
     tap("kept")
     expectCall("plumaMusic.open", args: ["library:downloads"])
+}
+
+test "a narrow window offers where the person stopped" {
+    expect(!element("resting").exists)
+}
+
+test "what the person stopped at goes on" {
+    scenario("resting")
+    tap("resume")
+    expectCall("plumaMusic.control", args: ["play"])
 }

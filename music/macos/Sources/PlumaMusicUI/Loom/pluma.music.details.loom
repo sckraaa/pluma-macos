@@ -2,19 +2,21 @@ import plumaMusic
 import scroll
 import ui
 import "./pluma.music.parts.loom"
+import "./pluma.music.transfer.loom"
 
 meta barButtons = "bar"
 meta structuralAnimation = 0.2
 
-state page = ["state": "loading", "kind": "", "title": "", "subtitle": "", "about": "", "cover": "", "icon": "note", "round": false, "colors": nil, "header": true, "playable": true, "canSave": false, "saved": false, "own": false, "key": "", "tracks": [], "cards": [], "cardsTitle": "", "numbered": false, "hasMore": false, "empty": "", "error": "", "caption": "", "info": "", "latest": nil, "canDownload": false, "canShare": false, "byArtist": ""] from plumaMusic.details()
+state page = ["state": "loading", "kind": "", "title": "", "subtitle": "", "about": "", "cover": "", "icon": "note", "round": false, "colors": nil, "header": true, "playable": true, "canSave": false, "saved": false, "own": false, "key": "", "tracks": [], "cards": [], "cardsTitle": "", "numbered": false, "hasMore": false, "empty": "", "error": "", "caption": "", "info": "", "glyph": "", "names": [], "latest": nil, "canDownload": false, "canShare": false, "byArtist": ""] from plumaMusic.details()
 state playback = ["track": "", "phase": ""] from plumaMusic.playback()
 state bar = [] from plumaMusic.pageBar()
 state downloads = [:] from plumaMusic.downloads()
+state transfers = ["sending": false, "services": [], "reading": "", "list": [], "partial": false, "running": false] from plumaMusic.transfers()
+state link = ""
 state order = nil
 state wide = false
 state buttons = 0
 state back = true
-state name = ""
 state radius = 0
 state bottomInset = 0
 state size = ["width": 640, "height": 0]
@@ -29,6 +31,10 @@ func rows() = order ?? page.tracks
 func moved(l, from, to) = from < to ? slice(l, 0, from) + slice(l, from + 1, to + 1) + [l[from]] + slice(l, to + 1, count(l)) : slice(l, 0, to) + [l[from]] + slice(l, to, from) + slice(l, from + 1, count(l))
 
 on change(name) { if name == "page" { order = nil } }
+on sendLink() {
+    if trim(link) == "" { ui.shake("link") } else if !transfers.sending { plumaMusic.startTransfer("linkSent", trim(link)) }
+}
+on linkSent(done) { if done { link = "" } }
 on retry() { plumaMusic.retry("page") }
 on loadMore(id) { if id == "page" { plumaMusic.loadMore("page") } }
 on itemMenu(key, list) {
@@ -83,6 +89,14 @@ component DownloadButton() {
         .onTap { plumaMusic.download(page.key) }
 }
 
+// The liked tracks are downloaded as a whole: the button says so, and how far it is.
+component DownloadAllButton(fill) {
+    let status = downloads[page.key]
+    let running = status && (status.state == "loading" || status.state == "waiting")
+    MusicButton(title: status && status.state != "failed" ? status.text : l10n("Pluma.Music.DownloadAll"), icon: running ? "close" : (status && status.state == "ready" ? "downloaded" : "download"), id: "downloadAll")
+        .frame(width: fill ? nil : 190).grow(fill ? 1 : 0).onTap { plumaMusic.download(page.key) }
+}
+
 component PageActions(fill) {
     HStack(spacing: 8) {
         if page.playable && count(page.tracks) > 0 {
@@ -90,7 +104,8 @@ component PageActions(fill) {
             MusicButton(title: l10n("Pluma.Music.Shuffle"), icon: "shuffle", id: "shuffleAll").frame(width: fill ? nil : 136).grow(fill ? 1 : 0).onTap { plumaMusic.shuffleAll(page.key) }
         }
         if page.canSave { ImageHeart(saved: page.saved, key: page.key, color: "accent", side: 20) }
-        if page.canDownload { DownloadButton() }
+        if page.canDownload && page.kind != "library" { DownloadButton() }
+        if page.canDownload && page.kind == "library" && !fill { DownloadAllButton(fill: false) }
         if page.canShare {
             ZStack { MusicIcon(name: "forward", side: 20, color: "accent") }.frame(width: 30, height: 30).pressScale(1.05).id("share")
                 .accessibility(l10n("Pluma.Music.SendToChat"), role: "button").onTap { plumaMusic.share(page.key) }
@@ -107,7 +122,7 @@ component PageHeader() {
     let side = isNarrow() ? 108 : (wide ? 216 : 148)
     VStack(spacing: 0, alignment: .leading) {
         HStack(spacing: isNarrow() ? 16 : (wide ? 28 : 20), alignment: .center) {
-            MusicCover(source: page.cover, side: side, radius: 12, round: page.round, icon: page.icon, colors: page.colors).id("cover")
+            MusicCover(source: page.cover, side: side, radius: 12, round: page.round, icon: page.icon, colors: page.colors, glyph: page.glyph).id("cover")
             VStack(spacing: 0, alignment: .leading) {
                 if page.caption != "" && !isNarrow() { Text(page.caption).font(size: 12, weight: .medium).color(.secondary).lineLimit(1).margin(bottom: 4) }
                 Text(page.title).font(size: wide ? 32 : 22, weight: .bold).color(.text).lineLimit(2).id("pageTitle").accessibility(page.title, role: "header")
@@ -120,7 +135,11 @@ component PageHeader() {
                 if page.state == "ready" && !isNarrow() { Spacer().frame(height: wide ? 20 : 14); PageActions(fill: false) }
             }.grow()
         }.fillWidth()
-        if page.state == "ready" && isNarrow() { Spacer().frame(height: 16); PageActions(fill: true) }
+        if page.state == "ready" && isNarrow() {
+            Spacer().frame(height: 16)
+            PageActions(fill: true)
+            if page.canDownload && page.kind == "library" { HStack { DownloadAllButton(fill: true) }.fillWidth().margin(top: 8) }
+        }
     }.padding(h: inset(), top: wide ? (back || count(bar) > 0 ? 8 : 28) : 20, bottom: 18).fillWidth()
 }
 
@@ -161,7 +180,7 @@ component PageBar() {
             ZStack { MusicIcon(name: "back", side: 18, color: "text") }.frame(width: 36, height: 36).glass(radius: 18, appearance: "chrome", interactive: true).id("goBack")
                 .accessibility(l10n("VoiceOver.Common.Back"), role: "button").onTap { plumaMusic.back() }
         }
-        if !page.header { Text(name != "" ? name : page.title).font(size: 28, weight: .bold).color(.text).lineLimit(1).id("pageTitle").accessibility(name != "" ? name : page.title, role: "header") }
+        if !page.header { Text(page.title).font(size: 28, weight: .bold).color(.text).lineLimit(1).id("pageTitle").accessibility(page.title, role: "header") }
         Spacer()
         for button in slice(bar, 0, 2) key button.id {
             TextButton(title: l10n(button.title), size: 13, padH: 8, padV: 6).id("bar-" + button.id).onTap { emit("barButton", button.id) }
@@ -178,10 +197,21 @@ VStack(spacing: 0) {
                 MusicLoadingRows(rows: 10, inset: inset())
             } else if page.state == "failed" {
                 MusicNotice(title: l10n(page.error == "gone" ? "Pluma.Music.NothingFound" : "Pluma.Music.Unavailable"), text: "", retry: page.error != "gone")
+            } else if page.key == "library:transfer" {
+                TransferPage(transfers: transfers, link: $link, inset: inset(), wide: wide)
+            } else if count(page.names) > 0 {
+                List(spacing: 0) {
+                    for text, i in page.names key i {
+                        VStack(spacing: 0, alignment: .leading) {
+                            Text(text).font(size: 14).color(.text).selectable().padding(h: inset(), v: 12)
+                            Divider().padding(leading: inset())
+                        }.fillWidth()
+                    }
+                }
             } else if count(page.tracks) + count(page.cards) == 0 {
                 MusicNotice(title: l10n("Pluma.Music.Empty"), text: page.empty)
             } else {
-                if page.kind == "library" && page.header {
+                if page.key == "library:downloads" {
                     if count(page.cards) > 0 { PageCards() }
                     if count(page.tracks) > 0 { MusicShelfTitle(title: l10n("Pluma.Music.Tracks"), inset: inset(), big: wide) }
                     PageTracks()

@@ -8,7 +8,7 @@ test "the controls run the player" {
     tap("forward")
     expectCall("plumaMusic.share", args: ["track:1"])
     tap("clip")
-    expectCall("plumaMusic.openClip")
+    expectCall("plumaMusic.toggleClip")
     tap("closePlayer")
     expectCall("plumaMusic.back")
 }
@@ -50,4 +50,43 @@ test "a track without words says so" {
 test "the clip that is being prepared says so" {
     scenario("clip")
     expect(element("clipPreparing").visible)
+}
+
+test "the clip takes the place of the cover" {
+    scenario("clipPlays")
+    expect(element("clipPicture").visible && !element("cover").exists)
+    expect(element("clipPicture").frame.width > element("clipPicture").frame.height)
+    tap("expand")
+    expectCall("plumaMusic.openClip")
+}
+
+test "the arrows go five seconds, the space stops" {
+    key("right")
+    expectCall("plumaMusic.jump", args: [5])
+    expect(state("jumped") == 5)
+    key("left")
+    expectCall("plumaMusic.jump", args: [-5])
+    advance(2000)
+    expect(state("jumped") == 0)
+    key("space")
+    expectCall("plumaMusic.control", args: ["play"])
+}
+
+test "a line of the words is sung from" {
+    scenario("lyrics")
+    tap("word-7")
+    expectCall("plumaMusic.sing", args: [7])
+}
+
+test "what waits to be gone on with does not jump" {
+    scenario("resting")
+    key("right")
+    expectCall("plumaMusic.jump", count: 0)
+    tap("play")
+    expectCall("plumaMusic.control", args: ["play"])
+}
+
+test "a long name stays within the player" {
+    scenario("longTitle")
+    expect(element("title").frame.width <= element("stage").frame.width)
 }

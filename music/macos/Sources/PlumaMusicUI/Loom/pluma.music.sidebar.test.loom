@@ -29,3 +29,9 @@ test "playlists that did not come are asked for again" {
     tap("retry")
     expectCall("plumaMusic.retry", args: ["picker"])
 }
+
+test "Return asks for the results" {
+    type("search", "led")
+    handle("submitQuery")
+    expectCall("plumaMusic.submitQuery", args: ["led"])
+}

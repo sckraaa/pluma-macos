@@ -7,7 +7,7 @@ meta acceptsFocus = false
 meta structuralAnimation = 0
 
 state size = ["width": 1000, "height": 72]
-state player = ["on": false, "key": "", "id": "", "title": "", "subtitle": "", "cover": "", "small": "", "saved": false, "phase": "", "shuffle": false, "repeat": "none", "alike": false, "steps": false, "clip": false, "preparingClip": false, "volume": 0, "editable": false] from plumaMusic.player()
+state player = ["on": false, "key": "", "id": "", "title": "", "subtitle": "", "cover": "", "small": "", "saved": false, "phase": "", "shuffle": false, "repeat": "none", "alike": false, "steps": false, "clip": false, "preparingClip": false, "picture": "", "aspect": 1, "titleWidth": 0, "subtitleWidth": 0, "volume": 0, "editable": false, "resting": false] from plumaMusic.player()
 state clock = ["value": 0, "run": nil, "time": "0:00", "left": ""] from plumaMusic.clock()
 
 // How many times the bar came back into a window: the line that ran by itself stopped with it and starts anew.
@@ -44,7 +44,7 @@ HStack(spacing: 14) {
         HStack(spacing: 0) {
             Text {
                 Span(player.title).font(size: 13, weight: .medium).color(.text)
-                Span(" · " + (player.phase == "waiting" ? l10n("Pluma.Music.Preparing") : player.subtitle)).font(size: 13).color(.text, opacity: 0.6)
+                Span(" · " + player.subtitle).font(size: 13).color(.text, opacity: 0.6)
             }.font(size: 13).lineLimit(1)
             Spacer()
         }.fillWidth().id("now").accessibility(player.title, role: "button", value: player.subtitle).onTap { plumaMusic.openPlayer("") }
@@ -56,8 +56,8 @@ HStack(spacing: 14) {
     HStack(spacing: 4) {
         if player.key != "" { ImageHeart(saved: player.saved, key: player.key, color: "text", side: 19) }
         if size.width >= 460 {
-            BarIcon(icon: "words", id: "words", label: l10n("Pluma.Music.Lyrics"), side: 19).onTap { plumaMusic.openPlayer("lyrics") }
-            BarIcon(icon: "list", id: "queue", label: l10n("Pluma.Music.UpNext"), side: 19).onTap { plumaMusic.openPlayer("queue") }
+            BarIcon(icon: "words", id: "words", label: l10n("Pluma.Music.Lyrics"), side: 19, enabled: !player.resting).onTap { plumaMusic.openPlayer("lyrics") }
+            BarIcon(icon: "list", id: "queue", label: l10n("Pluma.Music.UpNext"), side: 19, enabled: !player.resting).onTap { plumaMusic.openPlayer("queue") }
         }
         if player.key != "" { BarIcon(icon: "forward", id: "forward", label: l10n("Pluma.Music.SendToChat"), side: 19).onTap { plumaMusic.share(player.key) } }
     }

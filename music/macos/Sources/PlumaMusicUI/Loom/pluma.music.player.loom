@@ -9,7 +9,7 @@ meta structuralAnimation = 0.2
 state size = ["width": 1000, "height": 700]
 state buttons = 0
 state pane = ""
-state player = ["on": false, "key": "", "id": "", "title": "", "subtitle": "", "cover": "", "small": "", "saved": false, "phase": "", "shuffle": false, "repeat": "none", "alike": false, "steps": false, "clip": false, "preparingClip": false, "volume": 0, "editable": false] from plumaMusic.player()
+state player = ["on": false, "key": "", "id": "", "title": "", "subtitle": "", "cover": "", "small": "", "saved": false, "phase": "", "shuffle": false, "repeat": "none", "alike": false, "steps": false, "clip": false, "preparingClip": false, "picture": "", "aspect": 1, "titleWidth": 0, "subtitleWidth": 0, "volume": 0, "editable": false, "resting": false] from plumaMusic.player()
 state clock = ["value": 0, "run": nil, "time": "0:00", "left": ""] from plumaMusic.clock()
 state queue = ["items": [], "random": false] from plumaMusic.queue()
 state downloads = [:] from plumaMusic.downloads()
@@ -20,8 +20,20 @@ state menuKey = ""
 
 func isWide() = size.width >= 760
 func coverSide() = isWide() ? clamp(min(size.height - 330, (pane == "" ? size.width : size.width / 2) - 120), 180, 460) : clamp(min(size.height - 340, size.width - 80), 140, 420)
+func clipWidth() = isWide() ? clamp(min((size.height - 330) * player.aspect, (pane == "" ? size.width : size.width / 2) - 80), 180, 900) : clamp(min((size.height - 340) * player.aspect, size.width - 40), 140, 720)
 func panelWidth() = isWide() ? floor(size.width / 2) : size.width
 
+// Five seconds back or on: a double click on a half of the cover, or an arrow.
+state jumped = 0
+on jump(seconds) {
+    if player.resting { return }
+    jumped = seconds
+    plumaMusic.jump(seconds)
+    debounce("jumped", 0.6) { withAnimation(0.2) { jumped = 0 } }
+}
+on key(name) {
+    if name == "left" { emit("jump", 0 - 5) } else if name == "right" { emit("jump", 5) } else if name == "space" { plumaMusic.control("play") } else { ui.pass() }
+}
 on showPane(name) { pane = name }
 on toggle(name) { withAnimation(0.25) { pane = pane == name ? "" : name } }
 on change(name) {
@@ -58,8 +70,9 @@ component Controls(side) {
     VStack(spacing: 0) {
         HStack(spacing: 10) {
             VStack(spacing: 2, alignment: .leading) {
-                Text(player.title).font(size: 20, weight: .bold).color(.text).lineLimit(1).id("title")
-                Text(player.phase == "waiting" ? l10n("Pluma.Music.Preparing") : player.subtitle).font(size: 16).color(.text, opacity: 0.6).lineLimit(1).id("subtitle")
+                let room = side - (player.key != "" ? 88 : 0)
+                VStack { MovingLine(text: player.title, full: player.titleWidth, room: room, side: 20, weight: "bold") }.id("title").accessibility(player.title, role: "text")
+                VStack { MovingLine(text: player.subtitle, full: player.subtitleWidth, room: room, side: 16, opacity: 0.6) }.id("subtitle").accessibility(player.subtitle, role: "text")
             }.grow()
             if player.key != "" {
                 ZStack { MusicIcon(name: player.saved ? "heartFill" : "heart", side: 18, color: "text") }.frame(width: 34, height: 34).background("text@0.1").cornerRadius(17).pressScale(1.06).id("heart")
@@ -96,9 +109,9 @@ component Controls(side) {
             Spacer()
             if player.clip {
                 ZStack {
-                    if player.preparingClip { Spinner().color(.text).frame(width: 18, height: 18) } else { MusicIcon(name: "clip", side: 21, color: "text") }
-                }.frame(width: 44, height: 36).cornerRadius(10).hoverColor("text@0.06").id("clip")
-                    .accessibility(l10n(player.preparingClip ? "Pluma.Music.ClipPreparing" : "Pluma.Music.Clip"), role: "button").onTap { plumaMusic.openClip() }
+                    if player.preparingClip { Spinner().color(.text).frame(width: 18, height: 18) } else { MusicIcon(name: "clip", side: 21, color: player.picture != "" ? "card" : "text") }
+                }.frame(width: 44, height: 36).background(player.picture != "" && !player.preparingClip ? "text" : "clear").cornerRadius(10, curve: "continuous").hoverColor("text@0.06").id("clip")
+                    .accessibility(l10n(player.preparingClip ? "Pluma.Music.ClipPreparing" : "Pluma.Music.Clip"), role: "button", value: player.picture != "" ? l10n("VoiceOver.Common.Selected") : "").onTap { plumaMusic.toggleClip() }
                 Spacer()
             }
             if player.key != "" {
@@ -118,6 +131,34 @@ component Controls(side) {
     }.frame(width: side)
 }
 
+// The cover, or the clip that plays instead of the song.
+component Stage(side, shrinks) {
+    let shown = player.picture != "" && !player.preparingClip
+    let across = shown ? clipWidth() : side
+    let down = shown ? floor(clipWidth() / player.aspect) : side
+    ZStack {
+        if player.picture != "" { Media(player.picture).frame(width: across, height: down).id("clipPicture") }
+        if !shown { MusicCover(source: player.cover, side: side * (shrinks && player.phase == "paused" ? 0.86 : 1), radius: 14).shadow(color: .black, radius: 26, y: 12, opacity: 0.32).animation(.smooth).aboveNatives().id("cover") }
+        if jumped != 0 {
+            HStack(spacing: 0) {
+                if jumped > 0 { Spacer() }
+                Text(jumped > 0 ? "+5" : "−5").font(size: 20, weight: .bold).color("#ffffff").padding(h: 14, v: 9).background("#000000@0.55").cornerRadius(20).id("jumped")
+                if jumped < 0 { Spacer() }
+            }.padding(h: 24).frame(width: across).aboveNatives().hitThrough().transition(.fade)
+        }
+        if shown {
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    Spacer()
+                    ZStack { Svg("""<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg>""").color("#ffffff").frame(width: 17, height: 17) }
+                        .frame(width: 34, height: 34).background("#000000@0.45").cornerRadius(17).pressScale(1.05).id("expand").accessibility(l10n("Pluma.Music.Clip"), role: "button").onTap { plumaMusic.openClip() }
+                }
+                Spacer()
+            }.padding(10).frame(width: across, height: down).aboveNatives()
+        }
+    }.frame(width: across, height: down).id("stage").onDoubleTap { emit("jump", x < across / 2 ? 0 - 5 : 5) }
+}
+
 component Words() {
     if words.state == "loading" {
         VStack { Spacer(); Spinner().color(.text).frame(width: 26, height: 26); Spacer() }.fillWidth().fillHeight()
@@ -129,7 +170,7 @@ component Words() {
                     let distance = abs(i - max(0, line))
                     Text(text == "" ? "♪" : text).font(size: words.synced ? 26 : 19, weight: words.synced ? "bold" : "medium").color(.text)
                         .opacity(!words.synced ? 0.85 : (i == line ? 1 : 0.32)).blur(!words.synced || wordsTouched || i == line ? 0 : clamp(distance * 0.7, 0.8, 3)).animation(duration: 0.35, curve: "easeInOut")
-                        .fillWidth().id("word-" + str(i))
+                        .fillWidth().id("word-" + str(i)).onTap { if words.synced { plumaMusic.sing(i) } }
                 }
                 Spacer().frame(height: words.synced ? size.height * 0.45 : 30)
             }.padding(h: isWide() ? 40 : 28).fillWidth()
@@ -200,9 +241,7 @@ ZStack(alignment: .topLeading) {
         HStack(spacing: 0) {
             VStack(spacing: 22, alignment: .center) {
                 Spacer()
-                ZStack {
-                    MusicCover(source: player.cover, side: coverSide() * (player.phase == "paused" ? 0.86 : 1), radius: 14).shadow(color: .black, radius: 26, y: 12, opacity: 0.32).animation(.smooth).id("cover")
-                }.frame(width: coverSide(), height: coverSide())
+                Stage(side: coverSide(), shrinks: true)
                 Controls(side: clamp(coverSide(), 300, 460))
                 Spacer()
             }.frame(width: pane == "" ? size.width : panelWidth()).fillHeight().padding(top: 34).animation(duration: 0.25, curve: "easeInOut")
@@ -215,7 +254,7 @@ ZStack(alignment: .topLeading) {
             Spacer().frame(height: 56)
             if pane == "" {
                 Spacer()
-                MusicCover(source: player.cover, side: coverSide(), radius: 14).shadow(color: .black, radius: 22, y: 10, opacity: 0.32).id("cover")
+                Stage(side: coverSide(), shrinks: false)
                 Spacer()
             } else {
                 VStack { if pane == "lyrics" { Words() } else { Queue() } }.fillWidth().grow().id("panel")

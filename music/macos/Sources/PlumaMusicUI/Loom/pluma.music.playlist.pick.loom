@@ -19,7 +19,6 @@ on choose(key) {
 on added(done) {
     adding = ""
     if done {
-        ui.toast(l10n("Pluma.Music.AddedToPlaylist"))
         ui.done(true)
     } else {
         ui.toast(l10n("Pluma.Music.ActionFailed"))

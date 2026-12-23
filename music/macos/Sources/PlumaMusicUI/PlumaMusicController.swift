@@ -69,6 +69,7 @@ public final class PlumaMusicController<Context: AccountContextProtocol>: Telegr
 
     private func loadHome() {
         if home == nil {
+            PlumaMusicContext.get(context).player.askPlace()
             home = load("pluma.music.main", screen: PlumaMusicScreen(context: context), state: ["radius": .double(Self.contentCornerRadius)])
         }
     }
@@ -79,6 +80,7 @@ public final class PlumaMusicController<Context: AccountContextProtocol>: Telegr
         }
         let screen = PlumaMusicScreen(context: context)
         screen.sectionChosen = { [weak window] key, page in window?.open(section: key, page: page) }
+        screen.querySubmitted = { [weak window] text in window?.submit(text) }
         screen.queryTyped = { [weak window] text, isFocused in window?.search(text, isFocused: isFocused) }
         sections = load("pluma.music.sidebar", screen: screen, state: ["section": .string(window.section)])
         window.sectionChanged = { [weak self] in _ = self?.sections?.handle("setSection", [.string($0)]) }
@@ -149,6 +151,18 @@ public final class PlumaMusicController<Context: AccountContextProtocol>: Telegr
     }
 
     /// The tab's bar says only this much when the window gets or loses a column, and when a chat closes in one column.
+    /// What is typed is searched for. The screens are parts of this one, so the keys of the window come to them from here.
+    private func searchTyped() -> KeyHandlerResult {
+        guard let part = home ?? sections else {
+            return .rejected
+        }
+        let state = part.currentState
+        guard (state["searchFocused"] ?? state["typing"])?.isTruthy == true, !(state["query"]?.text ?? "").isEmpty else {
+            return .rejected
+        }
+        return part.handle("submitQuery") ? .invoked : .rejected
+    }
+
     public override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         guard !isShown else {
@@ -159,6 +173,9 @@ public final class PlumaMusicController<Context: AccountContextProtocol>: Telegr
         context.window.set(handler: { [weak self] _ in
             return self?.escapeKeyAction() ?? .invokeNext
         }, with: self, for: .Escape, priority: .low)
+        context.window.set(handler: { [weak self] _ in
+            return self?.searchTyped() ?? .rejected
+        }, with: self, for: .Return, priority: .medium)
     }
 
     public override func viewWillDisappear(_ animated: Bool) {
