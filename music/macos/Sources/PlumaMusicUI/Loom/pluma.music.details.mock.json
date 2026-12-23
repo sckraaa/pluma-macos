@@ -150,7 +150,8 @@
       "cover": "",
       "icon": "album",
       "round": false,
-      "colors": null
+      "colors": null,
+      "glyph": ""
      },
      {
       "key": "album:12",
@@ -160,7 +161,8 @@
       "cover": "",
       "icon": "album",
       "round": false,
-      "colors": null
+      "colors": null,
+      "glyph": ""
      },
      {
       "key": "album:13",
@@ -170,7 +172,8 @@
       "cover": "",
       "icon": "album",
       "round": false,
-      "colors": null
+      "colors": null,
+      "glyph": ""
      }
     ],
     "cardsTitle": "More by this artist",
@@ -182,7 +185,9 @@
     "info": "Tracks: 9 · 34:12",
     "canDownload": true,
     "canShare": true,
-    "byArtist": "artist:1"
+    "byArtist": "artist:1",
+    "glyph": "",
+    "names": []
    }
   },
   "plumaMusic.playback": {
@@ -211,6 +216,16 @@
      "share": 0.4,
      "text": "Downloading"
     }
+   }
+  },
+  "plumaMusic.transfers": {
+   "value": {
+    "sending": false,
+    "services": [],
+    "reading": "",
+    "list": [],
+    "partial": false,
+    "running": false
    }
   }
  },
@@ -294,7 +309,8 @@
         "cover": "",
         "icon": "album",
         "round": false,
-        "colors": null
+        "colors": null,
+        "glyph": ""
        },
        {
         "key": "album:1",
@@ -304,7 +320,8 @@
         "cover": "",
         "icon": "album",
         "round": false,
-        "colors": null
+        "colors": null,
+        "glyph": ""
        },
        {
         "key": "album:2",
@@ -314,7 +331,8 @@
         "cover": "",
         "icon": "album",
         "round": false,
-        "colors": null
+        "colors": null,
+        "glyph": ""
        },
        {
         "key": "album:3",
@@ -324,7 +342,8 @@
         "cover": "",
         "icon": "album",
         "round": false,
-        "colors": null
+        "colors": null,
+        "glyph": ""
        },
        {
         "key": "album:4",
@@ -334,14 +353,17 @@
         "cover": "",
         "icon": "album",
         "round": false,
-        "colors": null
+        "colors": null,
+        "glyph": ""
        }
       ],
       "cardsTitle": "Albums",
       "numbered": false,
       "hasMore": false,
       "empty": "",
-      "error": ""
+      "error": "",
+      "glyph": "",
+      "names": []
      }
     }
    }
@@ -492,7 +514,9 @@
       "numbered": false,
       "hasMore": false,
       "empty": "",
-      "error": ""
+      "error": "",
+      "glyph": "",
+      "names": []
      }
     }
    }
@@ -522,7 +546,9 @@
       "numbered": true,
       "hasMore": false,
       "empty": "Add tracks from their menu in search or in your library.",
-      "error": ""
+      "error": "",
+      "glyph": "",
+      "names": []
      }
     }
    }
@@ -552,7 +578,9 @@
       "numbered": true,
       "hasMore": false,
       "empty": "",
-      "error": "gone"
+      "error": "gone",
+      "glyph": "",
+      "names": []
      }
     }
    }
@@ -707,7 +735,9 @@
       "numbered": true,
       "hasMore": true,
       "empty": "",
-      "error": ""
+      "error": "",
+      "glyph": "",
+      "names": []
      }
     }
    }
@@ -737,7 +767,9 @@
       "numbered": true,
       "hasMore": false,
       "empty": "",
-      "error": ""
+      "error": "",
+      "glyph": "",
+      "names": []
      }
     }
    }
@@ -888,7 +920,9 @@
       "numbered": false,
       "hasMore": false,
       "empty": "",
-      "error": ""
+      "error": "",
+      "glyph": "",
+      "names": []
      }
     }
    }
@@ -918,7 +952,9 @@
       "numbered": true,
       "hasMore": false,
       "empty": "",
-      "error": ""
+      "error": "",
+      "glyph": "",
+      "names": []
      }
     }
    }
@@ -1073,7 +1109,9 @@
       "numbered": false,
       "hasMore": false,
       "empty": "",
-      "error": ""
+      "error": "",
+      "glyph": "",
+      "names": []
      }
     }
    }
@@ -1235,7 +1273,8 @@
         "cover": "",
         "icon": "album",
         "round": false,
-        "colors": null
+        "colors": null,
+        "glyph": ""
        },
        {
         "key": "album:12",
@@ -1245,7 +1284,8 @@
         "cover": "",
         "icon": "album",
         "round": false,
-        "colors": null
+        "colors": null,
+        "glyph": ""
        },
        {
         "key": "album:13",
@@ -1255,7 +1295,8 @@
         "cover": "",
         "icon": "album",
         "round": false,
-        "colors": null
+        "colors": null,
+        "glyph": ""
        }
       ],
       "cardsTitle": "Albums · Playlists",
@@ -1267,7 +1308,9 @@
       "info": "Clearing the cache does not delete this music.",
       "canDownload": false,
       "canShare": false,
-      "byArtist": ""
+      "byArtist": "",
+      "glyph": "",
+      "names": []
      }
     }
    }
@@ -1427,7 +1470,8 @@
         "cover": "",
         "icon": "album",
         "round": false,
-        "colors": null
+        "colors": null,
+        "glyph": ""
        },
        {
         "key": "album:12",
@@ -1437,7 +1481,8 @@
         "cover": "",
         "icon": "album",
         "round": false,
-        "colors": null
+        "colors": null,
+        "glyph": ""
        },
        {
         "key": "album:13",
@@ -1447,7 +1492,8 @@
         "cover": "",
         "icon": "album",
         "round": false,
-        "colors": null
+        "colors": null,
+        "glyph": ""
        }
       ],
       "cardsTitle": "Albums · Playlists",
@@ -1459,7 +1505,483 @@
       "info": "Clearing the cache does not delete this music.",
       "canDownload": false,
       "canShare": false,
-      "byArtist": ""
+      "byArtist": "",
+      "glyph": "",
+      "names": []
+     }
+    }
+   }
+  },
+  "liked": {
+   "libraries": {
+    "plumaMusic.details": {
+     "value": {
+      "state": "ready",
+      "kind": "library",
+      "title": "Liked songs",
+      "subtitle": "",
+      "about": "",
+      "cover": "",
+      "icon": "album",
+      "round": false,
+      "colors": [
+       "#ff3d9a",
+       "#ff6fb5",
+       "#ffb3d9"
+      ],
+      "header": true,
+      "playable": true,
+      "canSave": false,
+      "saved": false,
+      "own": false,
+      "key": "library:tracks",
+      "tracks": [
+       {
+        "id": "1",
+        "key": "track:1",
+        "title": "Северный ветер",
+        "subtitle": "Ледокол",
+        "duration": "2:10",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "2",
+        "key": "track:2",
+        "title": "Glass Rivers",
+        "subtitle": "Nova Harbor",
+        "duration": "3:17",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": true,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "3",
+        "key": "track:3",
+        "title": "Полночный трамвай",
+        "subtitle": "Ария ночи",
+        "duration": "4:24",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "4",
+        "key": "track:4",
+        "title": "Paper Moons",
+        "subtitle": "The Lanterns",
+        "duration": "2:31",
+        "cover": "",
+        "explicit": true,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "5",
+        "key": "track:5",
+        "title": "Дальше всех",
+        "subtitle": "Ледокол",
+        "duration": "3:38",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "6",
+        "key": "track:6",
+        "title": "Slow Static",
+        "subtitle": "Mira Vale",
+        "duration": "4:45",
+        "cover": "",
+        "explicit": false,
+        "unavailable": true,
+        "saved": true,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "7",
+        "key": "track:7",
+        "title": "Город на воде",
+        "subtitle": "Берега",
+        "duration": "2:52",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "8",
+        "key": "track:8",
+        "title": "Halogen",
+        "subtitle": "Nova Harbor",
+        "duration": "3:59",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "9",
+        "key": "track:9",
+        "title": "Тише",
+        "subtitle": "Мята",
+        "duration": "4:16",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "10",
+        "key": "track:10",
+        "title": "Afterglow",
+        "subtitle": "The Lanterns",
+        "duration": "2:23",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": true,
+        "album": "Северный ветер"
+       }
+      ],
+      "cards": [],
+      "cardsTitle": "",
+      "numbered": false,
+      "hasMore": false,
+      "empty": "",
+      "error": "",
+      "caption": "Album",
+      "info": "Tracks: 9 · 34:12",
+      "canDownload": true,
+      "canShare": false,
+      "byArtist": "artist:1",
+      "glyph": "heartFill",
+      "names": []
+     }
+    }
+   }
+  },
+  "likedLoading": {
+   "libraries": {
+    "plumaMusic.details": {
+     "value": {
+      "state": "ready",
+      "kind": "library",
+      "title": "Liked songs",
+      "subtitle": "",
+      "about": "",
+      "cover": "",
+      "icon": "album",
+      "round": false,
+      "colors": [
+       "#ff3d9a",
+       "#ff6fb5",
+       "#ffb3d9"
+      ],
+      "header": true,
+      "playable": true,
+      "canSave": false,
+      "saved": false,
+      "own": false,
+      "key": "library:tracks",
+      "tracks": [
+       {
+        "id": "1",
+        "key": "track:1",
+        "title": "Северный ветер",
+        "subtitle": "Ледокол",
+        "duration": "2:10",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "2",
+        "key": "track:2",
+        "title": "Glass Rivers",
+        "subtitle": "Nova Harbor",
+        "duration": "3:17",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": true,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "3",
+        "key": "track:3",
+        "title": "Полночный трамвай",
+        "subtitle": "Ария ночи",
+        "duration": "4:24",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "4",
+        "key": "track:4",
+        "title": "Paper Moons",
+        "subtitle": "The Lanterns",
+        "duration": "2:31",
+        "cover": "",
+        "explicit": true,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "5",
+        "key": "track:5",
+        "title": "Дальше всех",
+        "subtitle": "Ледокол",
+        "duration": "3:38",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "6",
+        "key": "track:6",
+        "title": "Slow Static",
+        "subtitle": "Mira Vale",
+        "duration": "4:45",
+        "cover": "",
+        "explicit": false,
+        "unavailable": true,
+        "saved": true,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "7",
+        "key": "track:7",
+        "title": "Город на воде",
+        "subtitle": "Берега",
+        "duration": "2:52",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "8",
+        "key": "track:8",
+        "title": "Halogen",
+        "subtitle": "Nova Harbor",
+        "duration": "3:59",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "9",
+        "key": "track:9",
+        "title": "Тише",
+        "subtitle": "Мята",
+        "duration": "4:16",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": false,
+        "album": "Северный ветер"
+       },
+       {
+        "id": "10",
+        "key": "track:10",
+        "title": "Afterglow",
+        "subtitle": "The Lanterns",
+        "duration": "2:23",
+        "cover": "",
+        "explicit": false,
+        "unavailable": false,
+        "saved": true,
+        "album": "Северный ветер"
+       }
+      ],
+      "cards": [],
+      "cardsTitle": "",
+      "numbered": false,
+      "hasMore": false,
+      "empty": "",
+      "error": "",
+      "caption": "Album",
+      "info": "Tracks: 9 · 34:12",
+      "canDownload": true,
+      "canShare": false,
+      "byArtist": "artist:1",
+      "glyph": "heartFill",
+      "names": []
+     }
+    },
+    "plumaMusic.downloads": {
+     "value": {
+      "library:tracks": {
+       "state": "loading",
+       "share": 0.4,
+       "text": "12 of 30"
+      }
+     }
+    }
+   }
+  },
+  "transfer": {
+   "libraries": {
+    "plumaMusic.details": {
+     "value": {
+      "state": "ready",
+      "kind": "library",
+      "title": "Transfer from Another Service",
+      "subtitle": "",
+      "about": "",
+      "cover": "",
+      "icon": "album",
+      "round": false,
+      "colors": null,
+      "header": false,
+      "playable": false,
+      "canSave": false,
+      "saved": false,
+      "own": false,
+      "key": "library:transfer",
+      "tracks": [],
+      "cards": [],
+      "cardsTitle": "",
+      "numbered": false,
+      "hasMore": false,
+      "empty": "",
+      "error": "",
+      "caption": "Album",
+      "info": "Tracks: 9 · 34:12",
+      "canDownload": false,
+      "canShare": false,
+      "byArtist": "artist:1",
+      "glyph": "",
+      "names": []
+     }
+    },
+    "plumaMusic.transfers": {
+     "value": {
+      "sending": false,
+      "services": [
+       {
+        "id": "youtube",
+        "title": "Take all of YouTube Music"
+       },
+       {
+        "id": "spotify",
+        "title": "Take all of Spotify"
+       }
+      ],
+      "reading": "",
+      "list": [
+       {
+        "key": "transfer:1",
+        "title": "В дорогу",
+        "text": "12 of 40",
+        "share": 0.3,
+        "done": false,
+        "cover": "",
+        "colors": [
+         "#4b5bff",
+         "#6e8bff",
+         "#a7b8ff"
+        ],
+        "glyph": ""
+       },
+       {
+        "key": "transfer:2",
+        "title": "Утро",
+        "text": "18 of 18",
+        "share": 1,
+        "done": true,
+        "cover": "",
+        "colors": [
+         "#4b5bff",
+         "#6e8bff",
+         "#a7b8ff"
+        ],
+        "glyph": ""
+       }
+      ],
+      "partial": false,
+      "running": true
+     }
+    }
+   }
+  },
+  "transferReading": {
+   "libraries": {
+    "plumaMusic.details": {
+     "value": {
+      "state": "ready",
+      "kind": "library",
+      "title": "Transfer from Another Service",
+      "subtitle": "",
+      "about": "",
+      "cover": "",
+      "icon": "album",
+      "round": false,
+      "colors": null,
+      "header": false,
+      "playable": false,
+      "canSave": false,
+      "saved": false,
+      "own": false,
+      "key": "library:transfer",
+      "tracks": [],
+      "cards": [],
+      "cardsTitle": "",
+      "numbered": false,
+      "hasMore": false,
+      "empty": "",
+      "error": "",
+      "caption": "Album",
+      "info": "Tracks: 9 · 34:12",
+      "canDownload": false,
+      "canShare": false,
+      "byArtist": "artist:1",
+      "glyph": "",
+      "names": []
+     }
+    },
+    "plumaMusic.transfers": {
+     "value": {
+      "sending": false,
+      "services": [
+       {
+        "id": "youtube",
+        "title": "Take all of YouTube Music"
+       },
+       {
+        "id": "spotify",
+        "title": "Take all of Spotify"
+       }
+      ],
+      "reading": "spotify",
+      "list": [],
+      "partial": false,
+      "running": false
      }
     }
    }

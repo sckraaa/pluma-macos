@@ -22,6 +22,10 @@ final class PlumaMusicPlayer: NSObject, APDelegate {
     private var changeCount = 0
     private var playerDisposable: Disposable?
     private let startDisposable = MetaDisposable()
+    private let place: PlumaMusicPlaceStore
+    private var placeDisposable: Disposable?
+    /// The person closed the player: the place waits for the next start of the app.
+    private var isPlaceHidden = false
     private let startingPromise = ValuePromise<PlumaMusicRadioSeed?>(nil, ignoreRepeated: true)
 
     /// A track that cannot be played: the section says so.
@@ -31,7 +35,12 @@ final class PlumaMusicPlayer: NSObject, APDelegate {
         self.context = context
         self.engine = context.engine
         self.requests = requests
+        self.place = context.engine.plumaMusicPlace
         super.init()
+        placeDisposable = (place.state |> distinctUntilChanged(isEqual: { lhs, rhs in
+            // Not the second, which changes as the music plays.
+            return lhs?.track == rhs?.track
+        }) |> deliverOnMainQueue).start(next: { [weak self] _ in self?.publish() })
         if let player = AppActions.perform(.plumaMusicPlayer, context) {
             playerDisposable = (player |> deliverOnMainQueue).start(next: { [weak self] controller in
                 self?.attach(controller)
@@ -41,6 +50,7 @@ final class PlumaMusicPlayer: NSObject, APDelegate {
 
     deinit {
         playerDisposable?.dispose()
+        placeDisposable?.dispose()
         startDisposable.dispose()
         previewTimer?.invalidate()
     }
@@ -80,6 +90,7 @@ final class PlumaMusicPlayer: NSObject, APDelegate {
     }
 
     private func publish() {
+        keepPlace()
         playbackPromise.set(isTrying ? nil : controller?.playback)
         changeCount &+= 1
         changedPromise.set(changeCount)
@@ -91,6 +102,101 @@ final class PlumaMusicPlayer: NSObject, APDelegate {
     func songDidStopPlaying(song: APSongItem, for controller: APController, animated: Bool) {}
     func playerDidChangedTimebase(song: APSongItem, for controller: APController, animated: Bool) { publish() }
     func audioDidCompleteQueue(for controller: APController, animated: Bool) { publish() }
+
+    // MARK: The place
+
+    /// What was heard last of the section: its queue and where it was.
+    private var heard: (track: PlumaMusicTrack, position: Double, isPlaying: Bool)?
+    private var keptTime: Double = 0
+
+    /// Keeps where the person listens (PlumaMusicPlaceStore) as the player goes: the queue with every track, the second
+    /// every few of them and at a pause.
+    private func keepPlace() {
+        guard !isTrying, let controller, controller.state.status != .stopped, let track = controller.currentTrack else {
+            // The player was closed, or plays something that is not of the section: the last second stays.
+            if let heard {
+                self.heard = nil
+                keep(heard.track, position: heard.position, order: nil, now: true)
+            }
+            return
+        }
+        isPlaceHidden = false
+        guard !controller.isWaiting, let song = controller.currentSong else {
+            return
+        }
+        let isPlaying: Bool
+        switch song.status.status {
+        case .playing:
+            isPlaying = controller.state.status == .playing
+        case .paused:
+            isPlaying = false
+        case .buffering:
+            return
+        }
+        let isStopped = heard?.isPlaying == true && heard?.track.id == track.id && !isPlaying
+        let position = controller.currentTime
+        let isAnother = heard?.track.id != track.id
+        heard = (track, position, isPlaying)
+        let time = CFAbsoluteTimeGetCurrent()
+        guard isStopped || (isPlaying && (isAnother || abs(time - keptTime) >= 5)) else {
+            return
+        }
+        keptTime = time
+        keep(track, position: position, order: (controller as? PlumaMusicPlayerController)?.playOrder, now: isStopped)
+    }
+
+    private func keep(_ track: PlumaMusicTrack, position: Double, order: (tracks: [PlumaMusicTrack], index: Int)?, now: Bool) {
+        if let order, order.tracks.indices.contains(order.index), order.tracks[order.index].id == track.id {
+            place.keep(tracks: order.tracks, index: order.index, position: Int32(clamping: Int(position)), now: now)
+        } else if let current = place.current, current.track?.id == track.id {
+            place.keep(tracks: current.queue, index: current.index, position: Int32(clamping: Int(position)), now: now)
+        } else {
+            place.keep(tracks: [track], index: 0, position: Int32(clamping: Int(position)), now: now)
+        }
+    }
+
+    private var isFree: Bool {
+        return current.map { $0.state.status == .stopped } ?? true
+    }
+
+    /// Where the account stopped listening: offered while nothing plays.
+    var resting: PlumaMusicPlace? {
+        guard isFree, !isPlaceHidden, let place = place.current, place.track != nil else {
+            return nil
+        }
+        return place
+    }
+
+    /// Whether there is something for the section's bar to show.
+    var isShown: Bool {
+        return controller.map { $0.state.status != .stopped } ?? false || resting != nil
+    }
+
+    /// Another device may have been the last.
+    func askPlace() {
+        place.ask(isFree: { [weak self] in self?.isFree ?? false })
+    }
+
+    /// Goes on from where the account stopped listening; `offset`: from the track that many places on, from its beginning.
+    func resume(offset: Int = 0) {
+        guard let place = resting, let track = place.track else {
+            return
+        }
+        if offset != 0, place.queue.indices.contains(place.index + offset) {
+            play(place.queue[place.index + offset], in: place.queue)
+        } else {
+            play(track, in: place.queue, position: offset != 0 ? nil : PlumaMusicPosition.takeOver(Double(place.position), duration: Double(track.duration)))
+        }
+    }
+
+    /// The person closed what plays: the place is not offered in its stead.
+    func close() {
+        isPlaceHidden = true
+        if let controller, controller.state.status != .stopped {
+            controller.complete()
+        }
+        publish()
+    }
 
     // MARK: Commands
 

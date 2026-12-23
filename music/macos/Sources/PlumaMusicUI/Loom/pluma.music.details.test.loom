@@ -73,3 +73,40 @@ test "the limit of the downloads is picked from the menu of the bar" {
     handle("picked", args: ["1073741824"])
     expectCall("plumaMusic.pick", args: ["1073741824", "downloads", ""])
 }
+
+test "the liked tracks are downloaded as a whole" {
+    scenario("liked")
+    tap("downloadAll")
+    expectCall("plumaMusic.download", args: ["library:tracks"])
+}
+
+test "the download of the liked tracks says how far it is" {
+    scenario("likedLoading")
+    expect(element("downloadAll").visible)
+}
+
+test "a list is moved by its link" {
+    scenario("transfer")
+    tap("sendLink")
+    expectCall("plumaMusic.startTransfer", count: 0)
+    type("link", "a link of a list")
+    tap("sendLink")
+    expectCall("plumaMusic.startTransfer", args: ["linkSent", "a link of a list"])
+    handle("linkSent", args: [true])
+    expect(state("link") == "")
+}
+
+test "a whole library is moved by a sign-in" {
+    scenario("transfer")
+    tap("signIn-spotify")
+    expectCall("plumaMusic.signIn", args: ["spotify"])
+    tap("chooseFile")
+    expectCall("plumaMusic.chooseTransferFile")
+    tap("row-transfer:1")
+    expectCall("plumaMusic.open", args: ["transfer:1"])
+}
+
+test "one library is read at a time" {
+    scenario("transferReading")
+    expect(element("signIn-youtube").disabled && element("chooseFile").disabled)
+}

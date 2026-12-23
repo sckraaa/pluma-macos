@@ -119,9 +119,13 @@ final class PlumaMusicList {
     private let moreDisposable = MetaDisposable()
     private var changedDisposable: Disposable?
 
-    /// `changed`: when it comes, the list is read again.
-    init(changed: Signal<Void, NoError>? = nil, fetch: @escaping Fetch) {
+    /// `initial`: what this Mac has, shown until the server answers. `changed`: when it comes, the list is read again.
+    init(initial: [PlumaMusicTrack] = [], changed: Signal<Void, NoError>? = nil, fetch: @escaping Fetch) {
         self.fetch = fetch
+        if !initial.isEmpty {
+            state = .ready(Items(count: Int32(initial.count), tracks: initial))
+            promise.set(state)
+        }
         reload()
         if let changed {
             changedDisposable = (changed |> deliverOnMainQueue).start(next: { [weak self] _ in
@@ -202,6 +206,24 @@ func plumaMusicPages(offset: String, fetch: @escaping PlumaMusicList.Fetch) -> S
         }
         return .single(page) |> then(plumaMusicPages(offset: next, fetch: fetch))
     }
+}
+
+/// Every liked track. A page that fails fails them all: a list that is downloaded as a whole has to be whole.
+func plumaMusicWholeLiked(requests: PlumaMusicRequests) -> Signal<[PlumaMusicTrack], PlumaMusicError> {
+    func page(offset: String, loaded: [PlumaMusicTrack]) -> Signal<[PlumaMusicTrack], PlumaMusicError> {
+        return requests.library(filter: .tracks, offset: offset, limit: PlumaMusicList.pageSize, hash: 0)
+        |> mapToSignal { items -> Signal<[PlumaMusicTrack], PlumaMusicError> in
+            guard let items else {
+                return .fail(.unavailable)
+            }
+            let tracks = loaded + items.tracks
+            guard let next = items.nextOffset, !next.isEmpty, next != offset else {
+                return .single(tracks)
+            }
+            return page(offset: next, loaded: tracks)
+        }
+    }
+    return page(offset: "", loaded: [])
 }
 
 /// Every track of a playlist, for the screens that show, order and play the whole of it.

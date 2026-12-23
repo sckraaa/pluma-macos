@@ -19,9 +19,11 @@ state term = ""
 state searchTab = 0
 state searchAttempt = 0
 state home = ["state": "loading", "picks": [], "shelves": [], "credit": "", "kept": false] from plumaMusic.home()
-state library = ["state": "loading", "items": []] from plumaMusic.library()
+state library = ["state": "loading", "own": [], "items": []] from plumaMusic.library()
 state search = ["state": "idle", "tracks": [], "cards": [], "hasMore": false, "count": 0] from plumaMusic.search(term, searchTab, searchAttempt)
 state suggestions = [] from plumaMusic.suggestions(query)
+state player = ["on": false, "key": "", "id": "", "title": "", "subtitle": "", "cover": "", "small": "", "saved": false, "phase": "", "shuffle": false, "repeat": "none", "alike": false, "steps": false, "clip": false, "preparingClip": false, "picture": "", "aspect": 1, "titleWidth": 0, "subtitleWidth": 0, "volume": 0, "editable": false, "resting": false] from plumaMusic.player()
+state hints = ["cards": [], "tracks": []] from plumaMusic.hints(query)
 state recent = [] from plumaMusic.recentSearches()
 state playback = ["track": "", "phase": ""] from plumaMusic.playback()
 state downloads = [:] from plumaMusic.downloads()
@@ -65,14 +67,12 @@ on cancelSearch() {
 }
 on searchFocus(value) { searchFocused = value }
 on typed(text) {
-    let value = trim(text)
-    if value == "" {
-        term = ""
-    } else {
-        debounce("search", 0.35) { emit("find", trim(query), false) }
-    }
+    // What is meant is shown as it is typed; the results come when they are asked for.
+    if trim(text) == "" { term = "" }
 }
+on submitQuery() { if trim(query) != "" { emit("find", trim(query), true) } }
 on find(text, chosen) {
+    if trim(text) == "" { return }
     if chosen {
         query = text
         plumaMusic.remember(text)
@@ -126,10 +126,23 @@ component HomeShelf(shelf) {
     }.fillWidth()
 }
 
+// A narrow window has no bar of the section: where the person stopped is offered over the home screen.
+component RestingRow() {
+    HStack(spacing: 12) {
+        MusicCover(source: player.small, side: 44, radius: 9)
+        VStack(spacing: 2, alignment: .leading) {
+            Text(player.title).font(size: 14, weight: .medium).color(.text).lineLimit(1)
+            Text(player.subtitle).font(size: 13).color(.secondary).lineLimit(1)
+        }.grow()
+        MusicRoundButton(icon: "play", id: "resume", label: l10n("VoiceOver.Common.Play"), side: 36, glyph: 17, color: "accentText", fill: "accent").onTap { plumaMusic.control("play") }
+    }.padding(h: 10).frame(height: 64).fillWidth().background("text@0.05").cornerRadius(14, curve: "continuous").margin(h: inset(), top: 12).id("resting")
+}
+
 component HomeTab() {
     if home.state == "ready" {
         ScrollView {
             VStack(spacing: 0, alignment: .leading) {
+                if !wide && player.resting { RestingRow() }
                 if count(home.picks) > 0 {
                     if wide { Spacer().frame(height: 6) } else { MusicShelfTitle(title: l10n("Pluma.Music.Home.TopPicks"), inset: inset()) }
                     ScrollView(.horizontal) {
@@ -195,7 +208,7 @@ component LibraryTab() {
         VStack(spacing: 0, alignment: .leading) {
             if wide {
                 LazyGrid(minCellWidth: 230, spacing: 14) {
-                    for link in [["p", l10n("Pluma.Music.Playlists"), "playlist", "library:playlists"], ["r", l10n("Pluma.Music.Artists"), "artist", "library:artists"], ["a", l10n("Pluma.Music.Albums"), "album", "library:albums"], ["t", l10n("Pluma.Music.Tracks"), "note", "library:tracks"], ["h", l10n("Pluma.Music.History"), "history", "library:history"], ["d", l10n("Pluma.Music.Downloaded"), "download", "library:downloads"]] key link[0] {
+                    for link in [["p", l10n("Pluma.Music.Playlists"), "playlist", "library:playlists"], ["r", l10n("Pluma.Music.Artists"), "artist", "library:artists"], ["a", l10n("Pluma.Music.Albums"), "album", "library:albums"]] key link[0] {
                         LibraryTile(title: link[1], icon: link[2], key: link[3])
                     }
                 }.padding(h: 28, top: 6)
@@ -204,9 +217,15 @@ component LibraryTab() {
                 LibraryLink(title: l10n("Pluma.Music.Playlists"), icon: "playlist", key: "library:playlists")
                 LibraryLink(title: l10n("Pluma.Music.Artists"), icon: "artist", key: "library:artists")
                 LibraryLink(title: l10n("Pluma.Music.Albums"), icon: "album", key: "library:albums")
-                LibraryLink(title: l10n("Pluma.Music.Tracks"), icon: "note", key: "library:tracks")
-                LibraryLink(title: l10n("Pluma.Music.History"), icon: "history", key: "library:history")
-                LibraryLink(title: l10n("Pluma.Music.Downloaded"), icon: "download", key: "library:downloads")
+            }
+            HStack(spacing: wide ? 18 : 12, alignment: .top) {
+                for card in library.own key card.key { MusicOwnCard(card: card, side: wide ? 172 : floor((size.width - 52) / 3)) }
+            }.padding(h: inset(), top: 20)
+            Spacer().frame(height: 14)
+            if wide {
+                VStack { LibraryTile(title: l10n("Pluma.Music.TransferFrom"), icon: "transfer", key: "library:transfer") }.padding(h: 28).fillWidth()
+            } else {
+                LibraryLink(title: l10n("Pluma.Music.TransferFrom"), icon: "transfer", key: "library:transfer")
             }
             if library.state == "ready" && count(library.items) > 0 {
                 MusicShelfTitle(title: l10n("Pluma.Music.RecentlyAdded"), inset: inset(), big: wide)
@@ -247,7 +266,9 @@ component SearchPanel() {
                 VStack(spacing: 0, alignment: .leading) {
                     if trim(query) != "" {
                         SearchPhrase(text: trim(query), icon: "search")
-                        for text in slice(suggestions, 0, 10) key text { if text != trim(query) { SearchPhrase(text: text, icon: "search") } }
+                        for text in slice(suggestions, 0, 4) key text { if lower(text) != lower(trim(query)) { SearchPhrase(text: text, icon: "search") } }
+                        for card in hints.cards key card.key { CardRow(card: card, inset: inset()) }
+                        for row in hints.tracks key row.key { MusicTrackRow(row: row, list: "hints", playback: playback, inset: inset(), downloads: downloads, width: wide ? size.width : 0) }
                     } else if count(recent) > 0 {
                         HStack(spacing: 0) {
                             Text(l10n("Pluma.Music.RecentSearches")).font(size: 13, weight: .medium).color(.secondary).lineLimit(1)

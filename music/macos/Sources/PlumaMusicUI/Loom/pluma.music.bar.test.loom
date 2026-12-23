@@ -19,3 +19,10 @@ test "the name, the words and the queue open the full player" {
     tap("queue")
     expectCall("plumaMusic.openPlayer", args: ["queue"])
 }
+
+test "what waits to be gone on with has no words and no queue yet" {
+    scenario("resting")
+    tap("play")
+    expectCall("plumaMusic.control", args: ["play"])
+    expect(element("words").disabled && element("queue").disabled)
+}

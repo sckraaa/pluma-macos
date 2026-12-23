@@ -1,5 +1,5 @@
 import AudioPlayerCore
-import Foundation
+import Cocoa
 import InAppSettings
 import LoomCore
 import LoomNative
@@ -29,6 +29,10 @@ final class PlumaMusicPlayerLibrary {
 
     private let clipDisposable = MetaDisposable()
     private let preparingClipPromise = ValuePromise<Bool>(false, ignoreRepeated: true)
+    /// The clip whose picture is waited for or shown.
+    private weak var watchedClip: PlumaMusicClip?
+    private var isClipReady = false
+    private let pictureDisposable = MetaDisposable()
     private var isPreparingClip = false {
         didSet {
             preparingClipPromise.set(isPreparingClip)
@@ -43,6 +47,7 @@ final class PlumaMusicPlayerLibrary {
     deinit {
         refreshDisposable.dispose()
         clipDisposable.dispose()
+        pictureDisposable.dispose()
         lyricsTimer?.invalidate()
     }
 
@@ -105,6 +110,9 @@ final class PlumaMusicPlayerLibrary {
                 library.controller?.volume = FastSettings.volumeRate
             }
         }
+        action("jump") { library, args in library.jump(by: args.first?.asDouble ?? 0) }
+        action("sing") { library, args in library.sing(from: args.first?.asInt ?? -1) }
+        action("toggleClip") { library, _ in library.toggleClip() }
         action("openClip") { library, _ in library.openClip() }
         action("queued") { library, args in
             if args.count > 1, let id = library.queued[args[1].text] {
@@ -120,13 +128,19 @@ final class PlumaMusicPlayerLibrary {
 
     private func record(saved: PlumaMusicLibrary.Ids) -> Value {
         guard let controller, controller.state.status != .stopped, let song = controller.currentSong else {
+            if let place = music.player.resting, let track = place.track {
+                return record(track, place: place, saved: saved)
+            }
             return .record([
                 "on": .bool(false), "key": .string(""), "id": .string(""), "title": .string(""), "subtitle": .string(""), "cover": .string(""), "small": .string(""),
                 "saved": .bool(false), "phase": .string(""), "shuffle": .bool(false), "repeat": .string("none"), "alike": .bool(false), "steps": .bool(false),
-                "clip": .bool(false), "preparingClip": .bool(false), "volume": .double(0), "editable": .bool(false)
+                "clip": .bool(false), "preparingClip": .bool(false), "picture": .string(""), "aspect": .double(1), "titleWidth": .double(0), "subtitleWidth": .double(0),
+                "volume": .double(0), "editable": .bool(false), "resting": .bool(false)
             ])
         }
         refresh()
+        let clip = controller.plumaCurrentClip
+        follow(clip)
         let track = self.track
         if let track {
             _ = store.record(track, saved: saved)
@@ -167,17 +181,64 @@ final class PlumaMusicPlayerLibrary {
             "repeat": .string(repeats),
             "alike": .bool(music.player.goesOnAlike),
             "steps": .bool(controller.nextEnabled),
-            "clip": .bool(track?.hasClip ?? false),
-            "preparingClip": .bool(isPreparingClip),
+            "clip": .bool((track?.hasClip ?? false) || clip != nil),
+            "preparingClip": .bool(isPreparingClip || (clip != nil && !isClipReady)),
+            "picture": .string(clip.map { "\(PlumaMusicClipView.prefix)\(ObjectIdentifier($0).hashValue)" } ?? ""),
+            "aspect": .double(clip?.aspect ?? 1),
+            "titleWidth": .double(PlumaMusicPlayerLibrary.width(title, size: 20, weight: .bold)),
+            "subtitleWidth": .double(PlumaMusicPlayerLibrary.width(subtitle, size: 16, weight: .regular)),
             "volume": .double(Double(FastSettings.volumeRate)),
-            "editable": .bool(isOwn)
+            "editable": .bool(isOwn),
+            "resting": .bool(false)
         ]
         return .record(LoomRecord(values))
+    }
+
+    /// Where the account stopped listening, as a player that is paused.
+    private func record(_ track: PlumaMusicTrack, place: PlumaMusicPlace, saved: PlumaMusicLibrary.Ids) -> Value {
+        _ = store.record(track, saved: saved)
+        let values: [String: Value] = [
+            "on": .bool(true),
+            "key": .string("track:\(track.id)"),
+            "id": .string(String(track.id)),
+            "title": .string(track.title),
+            "subtitle": .string(track.performer),
+            "cover": .string(music.coverName(track.cover, size: .player)),
+            "small": .string(music.coverName(track.cover, size: .row)),
+            "saved": .bool(saved.contains(.track(track.id))),
+            "phase": .string("paused"),
+            "shuffle": .bool(false),
+            "repeat": .string("none"),
+            "alike": .bool(music.player.goesOnAlike),
+            "steps": .bool(place.index + 1 < place.queue.count),
+            "clip": .bool(false),
+            "preparingClip": .bool(false),
+            "picture": .string(""),
+            "aspect": .double(1),
+            "titleWidth": .double(PlumaMusicPlayerLibrary.width(track.title, size: 20, weight: .bold)),
+            "subtitleWidth": .double(PlumaMusicPlayerLibrary.width(track.performer, size: 16, weight: .regular)),
+            "volume": .double(Double(FastSettings.volumeRate)),
+            "editable": .bool(false),
+            "resting": .bool(true)
+        ]
+        return .record(LoomRecord(values))
+    }
+
+    /// How wide a line is: one that has no room moves.
+    private static func width(_ text: String, size: CGFloat, weight: NSFont.Weight) -> Double {
+        return Double(ceil((text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: weight)]).width)) + 2
     }
 
     /// Where the sound is. The bar runs by itself between two of these.
     private func clock() -> Value {
         guard let controller, controller.state.status != .stopped, let song = controller.currentSong else {
+            if let place = music.player.resting, let track = place.track, track.duration > 0 {
+                let position = min(place.position, track.duration)
+                return .record([
+                    "value": .double(Double(position) / Double(track.duration)), "run": .null, "time": .string(plumaMusicDurationText(position)),
+                    "left": .string("-" + plumaMusicDurationText(track.duration - position))
+                ])
+            }
             return .record(["value": .double(0), "run": .null, "time": .string("0:00"), "left": .string("")])
         }
         let status = song.status
@@ -255,6 +316,16 @@ final class PlumaMusicPlayerLibrary {
     // MARK: The controls
 
     private func control(_ name: String) {
+        if music.player.resting != nil {
+            switch name {
+            case "play": music.player.resume()
+            case "next": music.player.resume(offset: 1)
+            case "previous": music.player.resume(offset: -1)
+            case "close": music.player.close()
+            default: break
+            }
+            return
+        }
         guard let controller else {
             return
         }
@@ -282,13 +353,37 @@ final class PlumaMusicPlayerLibrary {
             FastSettings.setVolumeRate(FastSettings.volumeRate > 0 ? 0 : 1)
             controller.volume = FastSettings.volumeRate
         case "close":
-            controller.complete()
+            music.player.close()
         default:
             break
         }
     }
 
+    private func jump(by seconds: Double) {
+        guard let controller, controller.state.status != .stopped, let song = controller.currentSong else {
+            return
+        }
+        controller.set(seek: PlumaMusicPosition.jump(from: position(controller, song), by: seconds, duration: song.status.duration))
+    }
+
+    /// The second the sound is at now; the player tells it a few times a second.
+    private func position(_ controller: APController, _ song: APSongItem) -> Double {
+        if case .playing = song.status.status, controller.state.status == .playing, song.status.generationTimestamp > 0 {
+            return song.status.timestamp + (CACurrentMediaTime() - song.status.generationTimestamp) * song.status.baseRate
+        }
+        return controller.currentTime
+    }
+
     // MARK: The words
+
+    /// Goes to a line of the words; a clip has times of its own.
+    private func sing(from line: Int) {
+        guard let lyrics, lyrics.isSynced, lyrics.lines.indices.contains(line), let time = lyrics.lines[line].time, let controller, controller.plumaCurrentClip == nil else {
+            return
+        }
+        lyricsLinePromise.set(line)
+        controller.set(seek: time)
+    }
 
     private func lyrics(trackId: Int64) -> Signal<Value, NoError> {
         func record(_ state: String, _ lyrics: PlumaMusicLyrics?) -> Value {
@@ -296,6 +391,20 @@ final class PlumaMusicPlayerLibrary {
         }
         lyrics = nil
         lyricsLinePromise.set(-1)
+        // The words that came with a downloaded track are there without the network.
+        if let kept = music.offline.lyrics(trackId: trackId) {
+            return Signal { [weak self] subscriber in
+                self?.lyrics = kept
+                self?.updateLyricsLine()
+                subscriber.putNext(record(kept.lines.isEmpty ? "empty" : "ready", kept))
+                return ActionDisposable { [weak self] in
+                    Queue.mainQueue().async {
+                        self?.lyricsTimer?.invalidate()
+                        self?.lyricsTimer = nil
+                    }
+                }
+            } |> runOn(.mainQueue())
+        }
         return .single(record("loading", nil)) |> then(music.requests.lyrics(trackId: trackId)
         |> deliverOnMainQueue
         |> map { [weak self] lyrics -> Value in
@@ -325,11 +434,8 @@ final class PlumaMusicPlayerLibrary {
             guard let self, let lyrics = self.lyrics, let controller = self.controller, let song = controller.currentSong else {
                 return
             }
-            var position = controller.currentTime
-            if case .playing = song.status.status, controller.state.status == .playing, song.status.generationTimestamp > 0 {
-                position = song.status.timestamp + (CACurrentMediaTime() - song.status.generationTimestamp) * song.status.baseRate
-            }
-            self.lyricsLinePromise.set(lyrics.line(at: position) ?? -1)
+            // A clip has times of its own.
+            self.lyricsLinePromise.set(controller.plumaCurrentClip != nil ? -1 : lyrics.line(at: self.position(controller, song)) ?? -1)
         }
         update()
         let timer = SwiftSignalKit.Timer(timeout: 0.1, repeat: true, completion: update, queue: .mainQueue())
@@ -339,30 +445,63 @@ final class PlumaMusicPlayerLibrary {
 
     // MARK: The clip
 
-    /// Gets the video of the track's clip; the server needs some ten seconds for one nobody has watched lately. A second
-    /// click gives it up.
-    private func openClip() {
-        if isPreparingClip {
-            isPreparingClip = false
-            clipDisposable.set(nil)
+    /// Asks for the clip of the track in the place of its cover, or for the song again. The server needs some ten seconds
+    /// for a clip nobody has watched lately: the song goes on meanwhile, and a second click gives it up.
+    private func toggleClip() {
+        guard let controller, let track else {
             return
         }
-        guard let track else {
+        if isPreparingClip || controller.plumaCurrentClip != nil {
+            isPreparingClip = false
+            clipDisposable.set(nil)
+            controller.plumaStopWatching()
             return
         }
         isPreparingClip = true
         clipDisposable.set((music.requests.preparedTrackClip(id: track.id) |> deliverOnMainQueue).start(next: { [weak self] file in
-            guard let self else {
+            guard let self, let controller = self.controller, controller.currentTrack?.id == track.id else {
                 return
             }
             self.isPreparingClip = false
-            _ = self.controller?.pause()
-            if let context = self.music.account {
-                AppActions.perform(.plumaMusicShowClip, context, (file, track))
-            }
-        }, error: { [weak self] _ in
+            controller.plumaWatch(file)
+        }, error: { [weak self] error in
             self?.isPreparingClip = false
-            self?.music.notice(PlumaMusicTexts.text("ClipUnavailable"))
+            self?.music.notice(PlumaMusicTexts.text(error == .notFound ? "NoClip" : "ClipUnavailable"))
         }))
+    }
+
+    /// A clip whose picture does not come gives its place back to the song.
+    private func follow(_ clip: PlumaMusicClip?) {
+        guard watchedClip !== clip else {
+            return
+        }
+        watchedClip = clip
+        isClipReady = false
+        guard let clip else {
+            pictureDisposable.set(nil)
+            return
+        }
+        let ready = clip.isReady |> filter { $0 } |> take(1) |> timeout(20, queue: .mainQueue(), alternate: .single(false))
+        pictureDisposable.set((ready |> deliverOnMainQueue).start(next: { [weak self, weak clip] isReady in
+            guard let self, let clip, self.controller?.plumaCurrentClip === clip else {
+                return
+            }
+            if isReady {
+                self.isClipReady = true
+                self.refreshPromise.set(1)
+            } else {
+                self.controller?.plumaStopWatching()
+                self.music.notice(PlumaMusicTexts.text("ClipUnavailable"))
+            }
+        }))
+    }
+
+    /// The clip over the whole screen, in the app's viewer; the player waits meanwhile.
+    private func openClip() {
+        guard let track, let clip = controller?.plumaCurrentClip, let context = music.account else {
+            return
+        }
+        _ = controller?.pause()
+        AppActions.perform(.plumaMusicShowClip, context, (clip.file, track))
     }
 }

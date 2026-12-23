@@ -1,1 +1,1 @@
-A new Music section: listen, build playlists and share tracks right in your chats.
+Music: a clip plays right in the player, and a track goes on from where you stopped, even on another device. Your whole YouTube Music library can be moved with one tap, any other playlist by its link, and everything you like can be downloaded at once to listen offline. The arrow keys skip five seconds, search finds a song by a line from its lyrics, and a playlist can have a cover of your own.

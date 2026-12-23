@@ -17,6 +17,10 @@ enum PlumaMusicPage: Equatable {
     case history
     /// The music kept on this Mac.
     case downloads
+    /// Moving music here from other services.
+    case transfer
+    /// What of a list that was moved the catalog does not have.
+    case transferMissing(id: Int64)
 
     var title: String {
         switch self {
@@ -33,7 +37,7 @@ enum PlumaMusicPage: Equatable {
         case let .chart(_, kind):
             return PlumaMusicTexts.home(kind: kind) ?? ""
         case .libraryTracks:
-            return PlumaMusicTexts.text("Tracks")
+            return PlumaMusicTexts.text("Liked")
         case .libraryAlbums:
             return PlumaMusicTexts.text("Albums")
         case .libraryArtists:
@@ -41,9 +45,27 @@ enum PlumaMusicPage: Equatable {
         case .libraryPlaylists:
             return PlumaMusicTexts.text("Playlists")
         case .history:
-            return PlumaMusicTexts.text("History")
+            return PlumaMusicTexts.text("Home.Recent")
         case .downloads:
             return PlumaMusicTexts.text("Downloaded")
+        case .transfer:
+            return PlumaMusicTexts.text("TransferFrom")
+        case .transferMissing:
+            return PlumaMusicTexts.text("TransferMissing")
+        }
+    }
+
+    /// The playlists the section keeps itself have a picture of their own: its colours and the name of its glyph.
+    var paint: (colors: [UInt32], glyph: String)? {
+        switch self {
+        case .libraryTracks:
+            return (PlumaMusicPalette.colors(place: 5), "heartFill")
+        case .history:
+            return (PlumaMusicPalette.colors(place: 2), "clock")
+        case .downloads:
+            return (PlumaMusicPalette.colors(place: 4), "arrowDown")
+        default:
+            return nil
         }
     }
 
@@ -79,6 +101,10 @@ enum PlumaMusicPage: Equatable {
             return "library:history"
         case .downloads:
             return "library:downloads"
+        case .transfer:
+            return "library:transfer"
+        case let .transferMissing(id):
+            return "missing:\(id)"
         }
     }
 }
@@ -91,6 +117,8 @@ enum PlumaMusicPageContent {
     case list(PlumaMusicList)
     case tracks([PlumaMusicTrack])
     case downloads(PlumaMusicOfflineStore)
+    case transfer
+    case names(PlumaMusicValue<[String]>)
 
     init(_ page: PlumaMusicPage, music: PlumaMusicContext) {
         let requests = music.requests
@@ -129,7 +157,17 @@ enum PlumaMusicPageContent {
                 plumaMusicPage(requests.chart(chart, offset: offset, limit: PlumaMusicList.pageSize, hash: 0))
             }))
         case .libraryTracks:
-            self = library(.tracks)
+            let offline = music.offline
+            let kept = offline.current.collection(id: .liked)?.trackIds.compactMap { offline.track(id: $0) } ?? []
+            self = .list(PlumaMusicList(initial: kept, changed: music.library.changed, fetch: { [weak music] offset in
+                plumaMusicLibrary(requests: requests, filter: .tracks, offset: offset, limit: PlumaMusicList.pageSize)
+                |> deliverOnMainQueue
+                |> afterNext { page in
+                    if offset.isEmpty {
+                        music?.updateLikedDownload(page: page.tracks)
+                    }
+                }
+            }))
         case .libraryAlbums:
             self = library(.albums)
         case .libraryArtists:
@@ -142,6 +180,10 @@ enum PlumaMusicPageContent {
             }))
         case .downloads:
             self = .downloads(music.offline)
+        case .transfer:
+            self = .transfer
+        case let .transferMissing(id):
+            self = .names(PlumaMusicValue(fetch: { requests.transferMissing(id: id) }))
         }
     }
 
@@ -173,8 +215,10 @@ enum PlumaMusicPageContent {
             return value.value |> map { _ in }
         case let .list(list):
             return list.value |> map { _ in }
-        case .tracks:
+        case .tracks, .transfer:
             return .single(Void())
+        case let .names(value):
+            return value.value |> map { _ in }
         case let .downloads(offline):
             // How far the downloads are is another source's: the page changes with what there is.
             return offline.state |> map { $0.tracks.map(\.track.id) + $0.collections.map(\.date).map(Int64.init) + [$0.size] } |> distinctUntilChanged |> map { _ in }
@@ -191,7 +235,9 @@ enum PlumaMusicPageContent {
             value.reload()
         case let .list(list):
             list.reload()
-        case .tracks, .downloads:
+        case let .names(value):
+            value.reload()
+        case .tracks, .downloads, .transfer:
             break
         }
     }

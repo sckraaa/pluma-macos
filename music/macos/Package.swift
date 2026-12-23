@@ -30,7 +30,9 @@ let coreXprojects = URL(fileURLWithPath: #filePath).deletingLastPathComponent().
 let coreLinkerFlags: [String] = coreLibraries.flatMap { ["-L", coreXprojects.appendingPathComponent($0.path).path, "-l\($0.name)"] }
 
 let deps: [(String, String)] = [
+    ("AlertsUI", "../AlertsUI"),
     ("AudioPlayerCore", "../AudioPlayerCore"),
+    ("FilePanels", "../FilePanels"),
     ("InputDataUI", "../InputDataUI"),
     ("SharedCore", "../SharedCore"),
     ("ShortPeerRow", "../ShortPeerRow"),

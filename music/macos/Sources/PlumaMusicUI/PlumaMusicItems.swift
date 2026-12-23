@@ -43,6 +43,8 @@ final class PlumaMusicItemStore {
             return .history
         case "library:downloads":
             return .downloads
+        case "library:transfer":
+            return .transfer
         default:
             return pages[key]
         }
@@ -109,7 +111,39 @@ final class PlumaMusicItemStore {
             return record(album)
         case let .playlist(playlist):
             return record(playlist)
+        case .liked:
+            return ownRecord(.libraryTracks)
         }
+    }
+
+    /// One of the playlists the section keeps itself.
+    func ownRecord(_ page: PlumaMusicPage) -> Value {
+        return .record([
+            "key": .string(page.key), "title": .string(page.title), "subtitle": .string(""), "detail": .string(PlumaMusicTexts.text("Playlist")), "cover": .string(""),
+            "icon": .string("playlist"), "round": .bool(false), "colors": page.paint.map { PlumaMusicItemStore.colors($0.colors) } ?? .null, "glyph": .string(page.paint?.glyph ?? "")
+        ])
+    }
+
+    /// A list on its way from another service, or one that came.
+    func record(_ transfer: PlumaMusicTransfer) -> Value {
+        let page = transfer.playlist.map { PlumaMusicPage.playlist($0) } ?? .libraryTracks
+        register(page)
+        let count = max(transfer.listed, transfer.total)
+        var text = PlumaMusicTexts.text("TransferMoved") + ": \(transfer.moved) / \(count)"
+        if transfer.missing > 0 {
+            text += " · " + PlumaMusicTexts.text("TransferMissing") + ": \(transfer.missing)"
+        }
+        let paint = transfer.playlist == nil ? page.paint : nil
+        return .record([
+            "key": .string("transfer:\(transfer.id)"),
+            "title": .string(transfer.playlist?.title ?? page.title),
+            "text": .string(text),
+            "cover": .string(coverName(transfer.playlist?.cover, .row)),
+            "colors": paint.map { PlumaMusicItemStore.colors($0.colors) } ?? .null,
+            "glyph": .string(paint?.glyph ?? ""),
+            "done": .bool(transfer.isDone),
+            "share": .double(Double(min(transfer.moved + transfer.missing, transfer.total)) / Double(max(1, transfer.total)))
+        ])
     }
 
     private func card(_ page: PlumaMusicPage, key: String? = nil, title: String, subtitle: String, kind: String, cover: TelegramMediaImage?, icon: String, round: Bool = false, colors: [UInt32]? = nil) -> Value {
@@ -125,7 +159,8 @@ final class PlumaMusicItemStore {
             "cover": .string(coverName(cover, .card)),
             "icon": .string(icon),
             "round": .bool(round),
-            "colors": colors.map(PlumaMusicItemStore.colors) ?? .null
+            "colors": colors.map(PlumaMusicItemStore.colors) ?? .null,
+            "glyph": .string("")
         ])
     }
 

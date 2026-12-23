@@ -331,6 +331,21 @@ public final class PlumaMusicPlayerController: APController, PlumaMusicTrackPlay
         }
     }
 
+    /// The tracks in the order they play, and the current one among them. What a shuffle has played already is not there.
+    public var playOrder: (tracks: [PlumaMusicTrack], index: Int)? {
+        guard let song = currentSong, let index = queue.firstIndex(where: { $0.item === song }) else {
+            return nil
+        }
+        switch state.orderState {
+        case .normal:
+            return (queue.map(\.track), index)
+        case .reversed:
+            return (queue.reversed().map(\.track), queue.count - 1 - index)
+        case .random:
+            return ([queue[index].track] + upcomingEntries.map(\.track), 0)
+        }
+    }
+
     public var upcoming: [PlumaMusicQueueItem] {
         return upcomingEntries.map { PlumaMusicQueueItem(messageId: $0.messageId, track: $0.track, title: $0.track.title, performer: $0.track.performer) }
     }

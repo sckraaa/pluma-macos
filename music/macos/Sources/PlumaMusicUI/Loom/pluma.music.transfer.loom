@@ -1,0 +1,67 @@
+import plumaMusic
+import ui
+import "./pluma.music.parts.loom"
+
+component TransferWay(title, icon, id, busy, enabled) {
+    HStack(spacing: 12) {
+        MusicIcon(name: icon, side: 20, color: "accent")
+        Text(title).font(size: 14, weight: .medium).color(.accent).lineLimit(1)
+        Spacer()
+        if busy { Spinner().frame(width: 18, height: 18) }
+    }.padding(h: 14).frame(height: 44).fillWidth().background("text@0.05").cornerRadius(12, curve: "continuous").hoverColor("text@0.04").pressColor("text@0.08")
+        .opacity(enabled || busy ? 1 : 0.5).disabled(!enabled).id(id).accessibility(title, role: "button")
+}
+
+component TransferNote(text) { Text(text).font(size: 13).color(.secondary).fillWidth() }
+
+component TransferRow(row, inset) {
+    VStack(spacing: 0) {
+        HStack(spacing: 12) {
+            MusicCover(source: row.cover, side: 40, icon: "playlist", colors: row.colors, glyph: row.glyph)
+            VStack(spacing: 2, alignment: .leading) {
+                Text(row.title).font(size: 13, weight: .medium).color(.text).lineLimit(1)
+                Text(row.text).font(size: 12).monospaced("digits").color(.secondary).lineLimit(1)
+                if !row.done { Progress(row.share).tint(.accent).fillWidth().margin(top: 4) }
+            }.grow()
+            ZStack { MusicIcon(name: "more", side: 16, color: "grayIcon") }.frame(width: 26, height: 26).tapOnPress().id("rowMore-" + row.key)
+                .accessibility(l10n("VoiceOver.Common.More"), role: "button").onTap { emit("itemMenu", row.key, "") }
+        }.padding(h: inset).frame(height: 59).fillWidth()
+        Divider().padding(leading: inset + 52)
+    }.fillWidth().hoverColor("text@0.04").pressColor("text@0.08").id("row-" + row.key).accessibility(row.title, role: "button", value: row.text)
+        .onTap { plumaMusic.open(row.key) }.onMenu { emit("itemMenu", row.key, "") }
+}
+
+component TransferPage(transfers, link, inset, wide) {
+    let free = !transfers.sending && transfers.reading == ""
+    VStack(spacing: 0, alignment: .leading) {
+        VStack(spacing: 10, alignment: .leading) {
+            if count(transfers.services) > 0 {
+                for service in transfers.services key service.id {
+                    TransferWay(title: service.title, icon: "library", id: "signIn-" + service.id, busy: transfers.reading == service.id, enabled: free).onTap { plumaMusic.signIn(service.id) }
+                }
+                TransferNote(text: l10n(transfers.reading == "" ? "Pluma.Music.TransferSignInText" : "Pluma.Music.TransferSignInReading"))
+                Spacer().frame(height: 10)
+            }
+            TransferNote(text: l10n("Pluma.Music.TransferText"))
+            HStack(spacing: 10) {
+                HStack { TextField(l10n("Pluma.Music.TransferLink"), text: link).font(size: 14).grow().id("link").accessibilityLabel(l10n("Pluma.Music.TransferLink")).onTap { emit("sendLink") } }
+                    .padding(h: 12).frame(height: 38).background("text@0.06").cornerRadius(10, curve: "continuous").grow()
+                ZStack {
+                    if transfers.sending { Spinner().color(.accentText).frame(width: 18, height: 18) } else { Text(l10n("Pluma.Music.TransferStart")).font(size: 13, weight: .medium).color(.accentText).lineLimit(1) }
+                }.padding(h: 18).frame(height: 38).background(.accent).cornerRadius(10, curve: "continuous").pressScale(1.02).disabled(transfers.sending).id("sendLink")
+                    .accessibility(l10n("Pluma.Music.TransferStart"), role: "button").onTap { emit("sendLink") }
+            }.fillWidth()
+            Spacer().frame(height: 10)
+            TransferWay(title: l10n("Pluma.Music.TransferFile"), icon: "file", id: "chooseFile", busy: false, enabled: free).onTap { plumaMusic.chooseTransferFile() }
+            TransferNote(text: l10n("Pluma.Music.TransferFileText"))
+        }.padding(h: inset, top: 8).frame(maxWidth: 560 + inset * 2).fillWidth()
+        if count(transfers.list) > 0 {
+            MusicShelfTitle(title: l10n("Pluma.Music.Transfers"), inset: inset, big: wide)
+            for row in transfers.list key row.key { TransferRow(row: row, inset: inset) }
+            VStack(spacing: 6, alignment: .leading) {
+                if transfers.partial { TransferNote(text: l10n("Pluma.Music.TransferPartial")) }
+                if transfers.running { TransferNote(text: l10n("Pluma.Music.TransfersText")) }
+            }.padding(h: inset, top: 10).fillWidth()
+        }
+    }.fillWidth()
+}
