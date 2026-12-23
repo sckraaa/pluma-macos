@@ -4,12 +4,14 @@ and its check, on a made-up app with a throwaway update key.
     python3 -I -m unittest discover -s ci -p '*_test.py'
 """
 import base64
+import html
 import os
 import pathlib
 import plistlib
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 import zipfile
 
 CI = pathlib.Path(__file__).resolve().parent
@@ -23,6 +25,7 @@ SEED = bytes(range(1, 33))
 PUBLIC = base64.b64encode(ed25519.public_key(SEED)).decode()
 BUILD = 12
 VERSION = "13.4.0.00012"
+NEWS = {"en": "Music & more: <b> is text", "ru": "Музыка"}
 
 
 def config(**changes):
@@ -88,7 +91,7 @@ class Release(unittest.TestCase):
         archive = self.archive()
         signature = base64.b64encode(ed25519.sign(seed, archive.read_bytes())).decode()
         feed = self.dir / "versions.xml"
-        feed.write_text(release.feed(self.app, archive, signature, self.c, now=0), encoding="utf-8")
+        feed.write_text(release.feed(self.app, archive, signature, self.c, NEWS, now=0), encoding="utf-8")
         sparkle_sign(feed, seed)
         return archive, feed
 
@@ -163,18 +166,30 @@ class Release(unittest.TestCase):
         self.assertIn("<sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>", text)
         self.assertIn("<pubDate>Thu, 01 Jan 1970 00:00:00 GMT</pubDate>", text)
         self.assertEqual(text.count("<item>"), 1)
+        # What is new, by language, as the update window makes text of it.
+        root = ET.fromstring(text)
+        said = {d.get("{http://www.w3.org/XML/1998/namespace}lang"): html.unescape(d.text)
+                for d in root.findall("./channel/item/description")}
+        self.assertEqual(said, NEWS)
         self.assertNotIn("internalUrl", text)
         self.assertNotIn("dsaSignature", text)
         self.assertEqual(release.verify(self.app, archive, feed, self.c), VERSION)
+
+    def test_notes(self):
+        self.assertEqual(set(release.notes()), {"en", "ru"})
+        (self.dir / "notes.en.txt").write_text("New\n", encoding="utf-8")
+        (self.dir / "notes.ru.txt").write_text("\n", encoding="utf-8")
+        with self.assertRaisesRegex(release.ReleaseError, "notes.ru.txt is empty"):
+            release.notes(self.dir)
 
     def test_feed_refuses(self):
         archive = self.archive()
         signature = base64.b64encode(ed25519.sign(SEED, archive.read_bytes())).decode()
         with self.assertRaisesRegex(release.ReleaseError, "update archive of"):
-            release.feed(self.app, self.archive(name="Pluma.zip"), signature, self.c)
+            release.feed(self.app, self.archive(name="Pluma.zip"), signature, self.c, NEWS)
         # A tool's message instead of a signature is not repeated.
         with self.assertRaises(release.ReleaseError) as e:
-            release.feed(self.app, archive, "ERROR! Failed to decode base64 encoded key data from: c2VjcmV0", self.c)
+            release.feed(self.app, archive, "ERROR! Failed to decode base64 encoded key data from: c2VjcmV0", self.c, NEWS)
         self.assertNotIn("c2VjcmV0", str(e.exception))
 
     def test_verify_refuses_a_feed_signed_by_another_key(self):
@@ -207,7 +222,7 @@ class Release(unittest.TestCase):
         archive = self.archive()
         signature = base64.b64encode(ed25519.sign(bytes(32), archive.read_bytes())).decode()
         feed = self.dir / "versions.xml"
-        feed.write_text(release.feed(self.app, archive, signature, self.c), encoding="utf-8")
+        feed.write_text(release.feed(self.app, archive, signature, self.c, NEWS), encoding="utf-8")
         sparkle_sign(feed)
         with self.assertRaisesRegex(release.ReleaseError, "its signature in the feed is not"):
             release.verify(self.app, archive, feed, self.c)

@@ -18,7 +18,8 @@
 #                        names it at <site>/dl/macos/<version>/<name>;
 #   feed                 versions.xml, the signed feed, which the server
 #                        serves at /dl/macos/versions.xml while the release
-#                        is current.
+#                        is current. It also says what is new (release/,
+#                        README, Release notes), which the site gets as text.
 # Before the upload the files are checked once more: the DMG and the app
 # notarized, the archive and the feed signed by the key the app carries.
 #
@@ -49,7 +50,7 @@ fi
 dmg=$dir/$PLUMA_APP_NAME-$version.dmg
 zip=$dir/$PLUMA_APP_NAME-$version.zip
 feed=$dir/versions.xml
-for f in "$dmg" "$zip" "$feed"; do
+for f in "$dmg" "$zip" "$feed" release/notes.en.txt release/notes.ru.txt; do
 	[ -s "$f" ] || { echo "publish: $f is missing or empty" >&2; exit 1; }
 done
 # Notarized and stapled, or the site would offer what Gatekeeper refuses.
@@ -67,6 +68,7 @@ printf 'Authorization: Bearer %s\n' "$RELEASES_UPLOAD_TOKEN" >"$work/auth"
 status=$(curl -sS --retry 3 --retry-all-errors --max-time 1800 -o "$work/answer" -w '%{http_code}' \
 	-H @"$work/auth" \
 	-F "platform=macos" -F "version=$version" -F "build=$app_build" \
+	-F "notes_en=<release/notes.en.txt" -F "notes_ru=<release/notes.ru.txt" \
 	-F "installer.universal=@$dmg;filename=$(basename "$dmg")" \
 	-F "update.universal=@$zip;filename=$(basename "$zip")" \
 	-F "feed=@$feed;filename=versions.xml" \

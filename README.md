@@ -45,6 +45,10 @@ for f in *.age; do age -d -i pluma.agekey -o "${f%.age}" "$f"; done
 shasum -a 256 -c *.sha256
 ```
 
+## Release notes
+
+`release/notes.en.txt` and `release/notes.ru.txt` are what the update window and the site say about the next release. Every pull request that changes the app writes them anew, in both languages and in the words of the people who use it; while the previous text is not released yet, it is extended instead. `ci/notes.sh` checks it on every pull request. A change nobody can notice ends its last commit with `Release-notes: none`.
+
 ## Signing
 
 The job `release` runs in the environment `release`, which holds the keys and waits for the owner's approval (*Review deployments* in the run). It decrypts the build and:
