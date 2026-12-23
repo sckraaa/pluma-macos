@@ -124,7 +124,7 @@ component MusicTrackRow(row, list, playback, number = 0, inset = 14, separator =
     let current = playback.track == row.id
     let scope = list == "search" ? "found-" : (list == "hints" ? "hint-" : "")
     let status = downloads ? downloads[row.key] : nil
-    let note = row.unavailable && !(status && status.state == "ready") ? l10n("Pluma.Music.TrackUnavailable") : (current && playback.phase == "waiting" ? l10n("Pluma.Music.Preparing") : (status && status.state == "failed" ? status.text : ""))
+    let note = row.unavailable && !(status && status.state == "ready") ? l10n("Pluma.Music.TrackUnavailable") : (status && status.state == "failed" ? status.text : "")
     let columns = width >= 700
     VStack(spacing: 0) {
         HStack(spacing: 10) {

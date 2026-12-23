@@ -44,7 +44,7 @@ HStack(spacing: 14) {
         HStack(spacing: 0) {
             Text {
                 Span(player.title).font(size: 13, weight: .medium).color(.text)
-                Span(" · " + (player.phase == "waiting" ? l10n("Pluma.Music.Preparing") : player.subtitle)).font(size: 13).color(.text, opacity: 0.6)
+                Span(" · " + player.subtitle).font(size: 13).color(.text, opacity: 0.6)
             }.font(size: 13).lineLimit(1)
             Spacer()
         }.fillWidth().id("now").accessibility(player.title, role: "button", value: player.subtitle).onTap { plumaMusic.openPlayer("") }

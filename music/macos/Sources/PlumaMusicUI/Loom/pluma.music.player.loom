@@ -72,11 +72,7 @@ component Controls(side) {
             VStack(spacing: 2, alignment: .leading) {
                 let room = side - (player.key != "" ? 88 : 0)
                 VStack { MovingLine(text: player.title, full: player.titleWidth, room: room, side: 20, weight: "bold") }.id("title").accessibility(player.title, role: "text")
-                if player.phase == "waiting" {
-                    Text(l10n("Pluma.Music.Preparing")).font(size: 16).color(.text, opacity: 0.6).lineLimit(1).id("subtitle")
-                } else {
-                    VStack { MovingLine(text: player.subtitle, full: player.subtitleWidth, room: room, side: 16, opacity: 0.6) }.id("subtitle").accessibility(player.subtitle, role: "text")
-                }
+                VStack { MovingLine(text: player.subtitle, full: player.subtitleWidth, room: room, side: 16, opacity: 0.6) }.id("subtitle").accessibility(player.subtitle, role: "text")
             }.grow()
             if player.key != "" {
                 ZStack { MusicIcon(name: player.saved ? "heartFill" : "heart", side: 18, color: "text") }.frame(width: 34, height: 34).background("text@0.1").cornerRadius(17).pressScale(1.06).id("heart")
