@@ -61,6 +61,8 @@ SPARKLE_NS = "http://www.andymatuschak.org/xml-namespaces/sparkle"
 # SignedUpdateFeed.content (AppUpdateViewController.swift 248, 263-277).
 SIGNATURE_PREFIX = b"<!-- sparkle-signatures:\n"
 MAX_FEED = 8 << 20
+# The languages of release/notes.<language>.txt; the first is for every other.
+NOTES_LANGUAGES = ("en", "ru")
 # Telegram's update-time resources the app must not carry
 # (ci/area_identity.py removes them from the project).
 FOREIGN_RESOURCES = ("GoogleService-Info.plist", "dsa_pub.pem", "dsa_pub_prod.pem")
@@ -164,9 +166,22 @@ def decode_signature(text, what):
     return signature
 
 
-def feed(app, archive, signature, c, now=None):
+def notes(directory=CI.parent / "release"):
+    """What is new in the release, by language."""
+    texts = {}
+    for language in NOTES_LANGUAGES:
+        path = pathlib.Path(directory) / f"notes.{language}.txt"
+        texts[language] = path.read_text(encoding="utf-8").strip()
+        if not texts[language]:
+            raise ReleaseError(f"{path} is empty")
+    return texts
+
+
+def feed(app, archive, signature, c, news, now=None):
     """The feed of the release of app whose update archive is archive (its
-    EdDSA signature: signature), before it is signed."""
+    EdDSA signature: signature), before it is signed. news is what the update
+    window says about the release, by language: Sparkle takes the description
+    of the language the app runs in (SUAppcast.m, bestNodeInNodes)."""
     info = app_info(app)
     version, _ = release_version(info)
     archive = pathlib.Path(archive)
@@ -192,6 +207,7 @@ def feed(app, archive, signature, c, now=None):
         "<item>",
         f"<title>{escape(info['CFBundleShortVersionString'])} ({escape(info['CFBundleVersion'])})</title>",
         f"<pubDate>{email.utils.formatdate(time.time() if now is None else now, usegmt=True)}</pubDate>",
+        *(f"<description xml:lang={quoteattr(language)}>{escape(escape(text))}</description>" for language, text in news.items()),
         "<enclosure " + " ".join(f"{k}={quoteattr(v)}" for k, v in enclosure) + "/>",
         f"<sparkle:minimumSystemVersion>{escape(info['LSMinimumSystemVersion'])}</sparkle:minimumSystemVersion>",
         "</item>",
@@ -392,7 +408,7 @@ def main(argv=None):
         elif a.command == "version":
             print(*release_version(app_info(a.app)))
         elif a.command == "feed":
-            pathlib.Path(a.out).write_text(feed(a.app, a.archive, a.signature, config()), encoding="utf-8")
+            pathlib.Path(a.out).write_text(feed(a.app, a.archive, a.signature, config(), notes()), encoding="utf-8")
         elif a.command == "verify":
             print(f"release: {verify(a.app, a.archive, a.feed, config())}: the archive and the feed are signed by the app's update key")
         elif a.command == "signatures":
