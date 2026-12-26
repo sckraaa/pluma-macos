@@ -609,7 +609,16 @@ VIDEO_EXPORT = "packages/ImageCanvasUI/Sources/ImageCanvasUI/EditVideoExport.swi
 VIDEO_MESSAGE = "packages/MediaRecorderUI/Sources/MediaRecorderUI/VideoMessageConfig.swift"
 GIF_CONVERTER = "packages/TGGifConverter/Sources/TGGifConverter/TGGifConverter.m"
 FETCH_VIDEO = "packages/TelegramMediaUtils/Sources/TelegramMediaUtils/FetchVideoMediaResource.swift"
+# A round video is not cut at 60 seconds (owner, 2026-12-26, task 169): it is
+# recorded up to 100 minutes, as a voice message of Telegram Desktop
+# (history_view_voice_record_bar.cpp, kAudioVoiceMaxLength); the ring fills
+# once a minute.
+VIDEO_RECORDER = "packages/MediaRecorderUI/Sources/MediaRecorderUI/VideoRecorderPipeline.swift"
+VIDEO_RECORDER_SCREEN = "packages/MediaRecorderUI/Sources/MediaRecorderUI/Loom/recorder.video.loom"
 VIDEO_EDITS = (
+    (VIDEO_RECORDER, "    public static let videoMessageMaxDuration: Double = 60\n",
+     "    public static let videoMessageMaxDuration: Double = 6000 // pluma: 60 in Telegram (task 169)\n", 1),
+    (VIDEO_RECORDER_SCREEN, "progress: min(1, (elapsed ?? 0) / limit),", "progress: ((elapsed ?? 0) % 60) / 60,", 1),
     (VIDEO_EXPORT,
      "        case .veryLow:\n            return 400_000\n"
      "        case .low:\n            return 700_000\n"
