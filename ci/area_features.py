@@ -611,14 +611,181 @@ GIF_CONVERTER = "packages/TGGifConverter/Sources/TGGifConverter/TGGifConverter.m
 FETCH_VIDEO = "packages/TelegramMediaUtils/Sources/TelegramMediaUtils/FetchVideoMediaResource.swift"
 # A round video is not cut at 60 seconds (owner, 2026-12-26, task 169): it is
 # recorded up to 100 minutes, as a voice message of Telegram Desktop
-# (history_view_voice_record_bar.cpp, kAudioVoiceMaxLength); the ring fills
-# once a minute.
+# (history_view_voice_record_bar.cpp, kAudioVoiceMaxLength).
+# The living contour (owner, 2026-12-27, task 170) in place of the ring that
+# counted the minute: two soft waves around the circle grow with the voice, a
+# thin ring stays; on a pause the waves lie down. One formula in the five
+# clients, in units of 1/166 of the circle's radius; the waves are a little
+# lower here, to fit the 300 points of the screen.
 VIDEO_RECORDER = "packages/MediaRecorderUI/Sources/MediaRecorderUI/VideoRecorderPipeline.swift"
 VIDEO_RECORDER_SCREEN = "packages/MediaRecorderUI/Sources/MediaRecorderUI/Loom/recorder.video.loom"
+VIDEO_RECORDER_LIBRARY = "packages/MediaRecorderUI/Sources/MediaRecorderUI/VideoRecorderLoomLibrary.swift"
 VIDEO_EDITS = (
     (VIDEO_RECORDER, "    public static let videoMessageMaxDuration: Double = 60\n",
      "    public static let videoMessageMaxDuration: Double = 6000 // pluma: 60 in Telegram (task 169)\n", 1),
-    (VIDEO_RECORDER_SCREEN, "progress: min(1, (elapsed ?? 0) / limit),", "progress: ((elapsed ?? 0) % 60) / 60,", 1),
+    (VIDEO_RECORDER_SCREEN,
+     '    Media("videoRecorder:preview").frame(width: 264, height: 264).id("preview")\n'
+     '    if phase != "finished" {\n'
+     '        RadialProgress(elapsed == nil ? "none" : "impossible", progress: min(1, (elapsed ?? 0) / limit), lineWidth: 4, twist: false, animated: false, force: true)\n'
+     '            .frame(width: 281, height: 281)\n'
+     '            .color(.accent)\n'
+     '            .transition(.fade)\n'
+     '            .id("progress")\n'
+     '    }\n',
+     '    if phase != "finished" {\n'
+     '        Media("videoRecorder:contour").frame(width: 300, height: 300).transition(.fade).id("contour")\n'
+     '    }\n'
+     '    Media("videoRecorder:preview").frame(width: 264, height: 264).id("preview")\n', 1),
+    (VIDEO_RECORDER_LIBRARY,
+     '                element.style.image == "videoRecorder:preview" ? preview : nil\n',
+     '                switch element.style.image {\n'
+     '                case "videoRecorder:preview": return preview\n'
+     '                case "videoRecorder:contour": return preview.contour // pluma\n'
+     '                default: return nil\n'
+     '                }\n', 1),
+    (VIDEO_RECORDER_LIBRARY,
+     "            { [preview] element, _ in\n",
+     "            { [preview] element, _ -> (any LoomNativeControl)? in\n", 1),
+    (VIDEO_RECORDER_LIBRARY,
+     '                capture.status = status\n',
+     '                capture.status = status\n'
+     '                if case .recording = status { preview.contour.isRecording = true } else { preview.contour.isRecording = false } // pluma\n', 1),
+    (VIDEO_RECORDER_LIBRARY,
+     "            let disposable = (pipeline.powerAndDuration.get() |> deliverOnMainQueue).start(next: { _, duration in\n",
+     "            let disposable = (pipeline.powerAndDuration.get() |> deliverOnMainQueue).start(next: { power, duration in\n"
+     "                preview.contour.setPower(power) // pluma\n", 1),
+    (VIDEO_RECORDER_LIBRARY,
+     "final class VideoRecorderLoomPreview: NSView, LoomNativeControl {\n",
+     """// pluma: the living contour around the round video being recorded: two soft
+// waves grow with the voice, a thin ring stays; on a pause the waves lie down.
+final class VideoRecorderContour: NSView, LoomNativeControl {
+    private static let circle: CGFloat = 264
+    private let bigWave = CAShapeLayer()
+    private let smallWave = CAShapeLayer()
+    private let ring = CAShapeLayer()
+    private var timer: Foundation.Timer?
+    private var target: CGFloat = 0
+    private var level: CGFloat = 0
+    private var live: CGFloat = 0
+    private var time: CGFloat = 0
+    private var lastTimestamp: Double = 0
+
+    var view: NSView { self }
+
+    var isRecording = false {
+        didSet {
+            guard isRecording != oldValue else { return }
+            if !isRecording { target = 0 }
+            start()
+        }
+    }
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.masksToBounds = false
+        ring.fillColor = nil
+        setColors(dark: false)
+        ring.opacity = 0.45
+        for wave in [bigWave, smallWave, ring] {
+            layer?.addSublayer(wave)
+        }
+    }
+
+    required init?(coder: NSCoder) {
+        return nil
+    }
+
+    deinit {
+        timer?.invalidate()
+    }
+
+    func update(_ element: Element, theme: LoomTheme, animated: Bool) {
+        setColors(dark: theme.isDark)
+    }
+
+    private func setColors(dark: Bool) {
+        func color(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat, _ alpha: CGFloat) -> CGColor {
+            NSColor(srgbRed: red / 255, green: green / 255, blue: blue / 255, alpha: alpha).cgColor
+        }
+        bigWave.fillColor = dark ? color(0x9d, 0xbb, 0x9f, 0.3) : color(0x5b, 0x7a, 0x5e, 0.3)
+        smallWave.fillColor = dark ? color(0x9d, 0xbb, 0x9f, 0.45) : color(0x5b, 0x7a, 0x5e, 0.45)
+        ring.strokeColor = dark ? color(0xb2, 0xce, 0xb4, 1) : color(0x6f, 0x8f, 0x72, 1)
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        updateShapes()
+    }
+
+    // The power is 0 at -60 dB and 1 at 0 dB; the contour, 0 at -45 and 1 at -12.
+    func setPower(_ power: Float) {
+        target = isRecording ? max(0, min(1, (CGFloat(power) - 0.25) / 0.55)) : 0
+    }
+
+    private func start() {
+        guard timer == nil else { return }
+        lastTimestamp = CACurrentMediaTime()
+        let timer = Foundation.Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in
+            self?.tick()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    private func tick() {
+        let now = CACurrentMediaTime()
+        let dt = CGFloat(min(0.05, now - lastTimestamp))
+        lastTimestamp = now
+        level += (target - level) * min(1, dt * (target > level ? 14 : 5))
+        live += ((isRecording ? 1 : 0) - live) * min(1, dt * 6)
+        time += dt * live
+        if !isRecording && live < 0.01 {
+            live = 0
+            timer?.invalidate()
+            timer = nil
+        }
+        updateShapes()
+    }
+
+    private func updateShapes() {
+        let unit = Self.circle / 332
+        let radius = Self.circle / 2 + unit
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if live == 0 || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            bigWave.path = nil
+            smallWave.path = nil
+        } else {
+            bigWave.path = wave(radius, amplitude: (3.7 + 7.3 * sqrt(level)) * live * unit, phase: time * 1.1)
+            smallWave.path = wave(radius, amplitude: (2.3 + 4.2 * sqrt(level)) * live * unit, phase: 2 - time * 1.5)
+        }
+        ring.lineWidth = 3 * unit
+        ring.path = CGPath(ellipseIn: CGRect(x: bounds.midX - radius, y: bounds.midY - radius, width: radius * 2, height: radius * 2), transform: nil)
+        ring.opacity = Float(0.45 + 0.55 * live)
+        CATransaction.commit()
+    }
+
+    private func wave(_ radius: CGFloat, amplitude: CGFloat, phase: CGFloat) -> CGPath {
+        let points = 120
+        let path = CGMutablePath()
+        for i in 0 ..< points {
+            let angle = CGFloat(i) / CGFloat(points) * .pi * 2
+            var wave = sin(angle * 3 + phase)
+            wave += 0.7 * sin(angle * 5 - phase * 1.3)
+            wave += 0.5 * sin(angle * 2 + phase * 0.7)
+            let r = radius + amplitude * (1 + wave * 0.42)
+            let point = CGPoint(x: bounds.midX + cos(angle) * r, y: bounds.midY + sin(angle) * r)
+            if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+final class VideoRecorderLoomPreview: NSView, LoomNativeControl {
+    let contour = VideoRecorderContour() // pluma
+""", 1),
     (VIDEO_EXPORT,
      "        case .veryLow:\n            return 400_000\n"
      "        case .low:\n            return 700_000\n"
