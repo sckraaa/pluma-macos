@@ -171,6 +171,13 @@ def bundle_edits(c, team):
         (APP_PLIST, "\t<key>CFBundleName</key>\n\t<string>$(PRODUCT_NAME)</string>\n",
          f"\t<key>CFBundleName</key>\n\t<string>{c.app_name}</string>\n"
          f"\t<key>CFBundleDisplayName</key>\n\t<string>{c.app_name}</string>\n", 1),
+        # Why the app looks for devices on the local network: in the network of
+        # the server it sends and takes files over it (task 173, the core's
+        # PlumaEdge.swift). macOS asks once. English, as its other purposes.
+        (APP_PLIST, "\t<key>NSLocationAlwaysUsageDescription</key>\n",
+         "\t<key>NSLocalNetworkUsageDescription</key>\n"
+         "\t<string>We need this to send and receive files faster when the server is on the same network.</string>\n"
+         "\t<key>NSLocationAlwaysUsageDescription</key>\n", 1),
         (SHARE_PLIST, "\t<key>CFBundleDisplayName</key>\n\t<string>Telegram</string>\n",
          f"\t<key>CFBundleDisplayName</key>\n\t<string>{c.app_name}</string>\n", 1),
         (APP_ENTITLEMENTS,

@@ -1,1 +1,1 @@
-A round video can now be longer than a minute: the ring around it counts the minutes, and long ones are sent the first time. The comments of an album show all of its photos and videos, not just the first.
+At home, on the same network as the server, files are sent and downloaded directly, much faster. The app asks once for access to the local network: please allow it. A large video without sound is now sent as a video and plays as it loads, not only once all of it is there.

@@ -346,6 +346,24 @@ BOOST_EDITS = (
 )
 
 
+# --- A long video without sound ----------------------------------------------------------
+# A video without sound goes as a GIF, which plays only once all of it is
+# there: a screen recording of 810 MB did not play at all. Telegram Desktop
+# sends one so up to 10 MB (media_clip_ffmpeg.cpp, isGifv), and upstream checks
+# the same size here, but then marks every other one as well. A video that is
+# still being made has no size yet: half a minute stands for it.
+SENDER = "packages/ChatHistoryModel/Sources/ChatHistoryModel/SenderController.swift"
+GIF_EDITS = (
+    (SENDER, "                if !pending.hasAudio {\n", "                if !pending.hasAudio, pending.duration <= 30.0 {\n", 1),
+    (SENDER,
+     "                if audio == nil, !isEditedPhoto {\n"
+     "                    attrs.append(.Animated)\n",
+     "                // pluma: a long one is a video, which plays as it loads (task 173).\n"
+     "                if audio == nil, !isEditedPhoto, let size = fileSize(path), size < Int32(10 * 1024 * 1024), !attrs.contains(.Animated) {\n"
+     "                    attrs.append(.Animated)\n", 1),
+)
+
+
 # --- Stars, TON, gifts, ads -------------------------------------------------------------
 # Pluma sells no Premium, gifts or Stars (ADR 0041 §3); the server serves none
 # of them. The shop and balance screens are closed where they are made, which
@@ -1095,7 +1113,7 @@ CORE_PINS = (
 
 
 def edits(c):
-    return (PREMIUM_EDITS + BUSINESS_EDITS + BOOST_EDITS + GIFT_EDITS + BIRTHDAY_EDITS + AI_EDITS + SPEECH_EDITS
+    return (PREMIUM_EDITS + BUSINESS_EDITS + BOOST_EDITS + GIF_EDITS + GIFT_EDITS + BIRTHDAY_EDITS + AI_EDITS + SPEECH_EDITS
             + VIDEO_EDITS + LOGIN_EDITS + SERVICE_EDITS + MENTION_ALL_EDITS + DICTATOR_EDITS)
 
 
